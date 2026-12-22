@@ -80,3 +80,22 @@ private let day: TimeInterval = 24 * 60 * 60
     try nest.hold(text: "still works", now: noon)
     #expect(nest.items(now: noon).count == 1)
 }
+
+@Test func whatOnlyLivesInTheNestGoesWithIt() throws {
+    let folder = Folder()
+    let nest = Nest(folder: folder.url)
+    let inbox = try nest.inbox()
+    let photo = inbox.appending(path: "IMG 1.heic")
+    try Data("x".utf8).write(to: photo)
+    let smaller = inbox.appending(path: "IMG 1 (small).jpg")
+    try Data("y".utf8).write(to: smaller)
+    let now = Date()
+    let first = try nest.hold(file: photo, now: now)
+    let second = try nest.hold(file: smaller, now: now)
+    #expect(first.title == "IMG 1.heic" && nest.resolve(first)?.lastPathComponent == "IMG 1.heic")
+    try nest.release(first.id)
+    #expect(!FileManager.default.fileExists(atPath: photo.path) && nest.resolve(second) != nil)
+    #expect(Nest(folder: folder.url).items(now: now + Nest.keepFor).isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: inbox.path))
+    #expect(folder.names == ["nest.json"])
+}

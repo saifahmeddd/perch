@@ -3,8 +3,9 @@ import Foundation
 public enum HeldKind: Codable, Equatable, Sendable {
     case file(bookmark: Data)
     case text(String)
-    /// An image that never had a file of its own, such as one dragged out of a web page.
-    case image(fileName: String)
+    /// Something that never had a file of its own, such as a picture dragged out of a web page.
+    /// It lives in the nest, and goes when the nest lets go.
+    case own(fileName: String)
 }
 
 public struct HeldItem: Codable, Identifiable, Equatable, Sendable {
@@ -38,7 +39,19 @@ public final class Nest {
 
     @discardableResult public func hold(file: URL, now: Date) throws -> HeldItem {
         let same = held.first { resolve($0)?.standardizedFileURL == file.standardizedFileURL }
+        let home = folder.resolvingSymlinksInPath().path + "/"
+        let path = file.resolvingSymlinksInPath().path
+        if path.hasPrefix(home) {
+            return try add(.own(fileName: String(path.dropFirst(home.count))), title: file.lastPathComponent, now: now, replacing: same)
+        }
         return try add(.file(bookmark: file.bookmarkData()), title: file.lastPathComponent, now: now, replacing: same)
+    }
+
+    /// An empty place in the nest, for something that is about to arrive.
+    public func inbox() throws -> URL {
+        let place = folder.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: false)
+        return place
     }
 
     @discardableResult public func hold(text: String, now: Date) throws -> HeldItem {
@@ -50,7 +63,7 @@ public final class Nest {
     @discardableResult public func hold(image: Data, now: Date) throws -> HeldItem {
         let name = "Picture \(UUID().uuidString.prefix(4)).png"
         try image.write(to: folder.appending(path: name))
-        return try add(.image(fileName: name), title: name, now: now, replacing: nil)
+        return try add(.own(fileName: name), title: name, now: now, replacing: nil)
     }
 
     public func release(_ id: UUID) throws {
@@ -80,7 +93,7 @@ public final class Nest {
         switch item.kind {
         case .text:
             return nil
-        case .image(let name):
+        case .own(let name):
             let file = folder.appending(path: name)
             return FileManager.default.fileExists(atPath: file.path) ? file : nil
         case .file(let bookmark):
@@ -101,9 +114,11 @@ public final class Nest {
     }
 
     private func forget(_ item: HeldItem) {
-        if case .image(let name) = item.kind {
-            try? FileManager.default.removeItem(at: folder.appending(path: name))
-        }
+        guard case .own(let name) = item.kind else { return }
+        let file = folder.appending(path: name)
+        try? FileManager.default.removeItem(at: file)
+        // Its inbox goes too, once nothing is left in it.
+        if name.contains("/") { rmdir(file.deletingLastPathComponent().path) }
     }
 
     private func save() throws {

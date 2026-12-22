@@ -1,0 +1,245 @@
+import AppKit
+import PerchCore
+
+/// Looks around, asks the bird what to do, and draws it.
+@MainActor final class Perch: NSObject, NSApplicationDelegate {
+    private let window = BirdWindow()
+    private let bubble = Bubble()
+    private let nest = Nest(folder: perchFolder)
+    private lazy var panel = PanelWindow(nest: nest)
+    private lazy var menu = BirdMenu(birds: birds, choose: { [weak self] in self?.wear($0) }, alerts: { [weak self] in self?.setUpAlerts() })
+
+    private var birds: [BirdSheet] = []
+    private var sheet: BirdSheet!
+    private var bird = Bird(now: Date())
+    private var drags = DragWatcher()
+    private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), fullScreen: false)
+    private var viewedAt = Date.distantPast
+    private var viewedPID: Int32?
+
+    private var timer: Timer?
+    private var listener: SignalListener?
+    private var downloads: DownloadWatcher?
+
+    // MARK: Starting
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 { return NSApp.terminate(nil) }
+        Settings.start()
+        birds = Self.loadBirds()
+        guard let first = birds.first else { fatalError("Perch was installed without its birds") }
+        wear(birds.first { $0.name == Settings.bird } ?? first)
+
+        window.bird.clicked = { [weak self] in self?.click() }
+        window.bird.rightClicked = { [weak self] event in
+            guard let self else { return }
+            NSMenu.popUpContextMenu(menu.make(), with: event, for: window.bird)
+        }
+        window.bird.dropped = { [weak self] in self?.catchDrop($0) ?? false }
+        panel.setUpAlerts = { [weak self] in self?.setUpAlerts() }
+        panel.finishedWhileClosed = { [weak self] in self?.bird.raise(Alert(title: $0, file: $1, raisedAt: Date())) }
+
+        do {
+            listener = try SignalListener(path: socketPath) { [weak self] signal in
+                Task { @MainActor in self?.hear(signal) }
+            }
+        } catch {
+            NSLog("Perch cannot listen for Claude, Codex or the terminal: %@", "\(error)")
+        }
+        downloads = DownloadWatcher { [weak self] file in
+            self?.bird.raise(Alert(title: "\(file.lastPathComponent) is here", file: file, raisedAt: Date()))
+        }
+
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        center.addObserver(self, selector: #selector(tick), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        tick()
+        window.orderFrontRegardless()
+        if !Settings.hasMet {
+            Settings.hasMet = true
+            panel.open(.hello, beside: window.frame)
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { listener?.stop() }
+
+    /// The birds that come with the app, then your own from ~/Library/Application Support/Perch/Birds.
+    private static func loadBirds() -> [BirdSheet] {
+        [Bundle.main.resourceURL?.appending(path: "Birds"), perchFolder.appending(path: "Birds")].compactMap { $0 }.flatMap { folder in
+            ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { try? BirdSheet(folder: $0) }
+        }
+    }
+
+    private func wear(_ bird: BirdSheet) {
+        sheet = bird
+        Settings.bird = bird.name
+        panel.name = bird.name
+        window.bird.setAccessibilityLabel(bird.name)
+    }
+
+    // MARK: Living
+
+    @objc private func sleep() { timer?.invalidate() }
+
+    @objc private func tick() {
+        let now = Date()
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        look(at: front, now: now)
+
+        var around = Surroundings(now: now, lastInput: now - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!), frontPID: front)
+        around.fullScreen = view.fullScreen
+        around.panelOpen = panel.isVisible
+        around.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        around.dragging = isFileDragged(now)
+
+        let before = bird.alert
+        if bird.step(around, ledge: view.ledge, cursor: NSEvent.mouseLocation), Settings.sound { Chirp.play() }
+        if bird.alert != before { window.bird.carried = bird.alert?.file }
+        draw(now, dragging: around.dragging)
+
+        timer?.invalidate()
+        let next = Timer(timeInterval: bird.pause, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        next.tolerance = bird.pause / 5
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
+    }
+
+    private func look(at front: Int32?, now: Date) {
+        // Her own Save and Choose windows are not something to stand on.
+        guard front != ProcessInfo.processInfo.processIdentifier else { return }
+        guard front != viewedPID || now.timeIntervalSince(viewedAt) > (bird.pause < 0.1 ? 0.1 : 0.45) else { return }
+        (viewedPID, viewedAt) = (front, now)
+        if let scenery = scenery(frontPID: front, bird: Bird.size) { view = scenery }
+    }
+
+    private func isFileDragged(_ now: Date) -> Bool {
+        guard Settings.comesToDrags, !window.bird.isGivingAway else { return false }
+        let clipboard = NSPasteboard(name: .drag)
+        let isDown = NSEvent.pressedMouseButtons & 1 != 0
+        return drags.look(buttonDown: isDown, clipboardCount: clipboard.changeCount,
+                          holdsFile: isDown && clipboard.availableType(from: [.fileURL]) != nil, now: now)
+    }
+
+    private func draw(_ now: Date, dragging: Bool) {
+        guard bird.mood != .hidden else {
+            bubble.hide()
+            return window.orderOut(nil)
+        }
+        let look = bird.look(at: now)
+        // A mirrored "z" would be an "s".
+        window.bird.show(sheet.frame(look.pose, tick: look.tick, blink: look.blink), facingRight: bird.facingRight && look.pose != .nap)
+        window.bird.catching = dragging
+        let place = CGPoint(x: bird.position.x.rounded(), y: (bird.position.y + look.lift).rounded())
+        if window.frame.origin != place { window.setFrameOrigin(place) }
+        if !window.isVisible { window.orderFrontRegardless() }
+
+        if bird.mood == .hop, look.pose != .fly, let title = bird.alert?.title {
+            bubble.say(title, above: CGRect(origin: bird.position, size: Bird.size))
+        } else {
+            bubble.hide()
+        }
+        let tip = bird.alert?.title
+        if window.bird.toolTip != tip { window.bird.toolTip = tip }
+    }
+
+    // MARK: What happens to her
+
+    private func hear(_ signal: Signal) {
+        let app = signal.parents.first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }
+        bird.raise(Alert(title: signal.title, appPID: app, raisedAt: Date()))
+        tick()
+    }
+
+    private func click() {
+        guard let alert = bird.answer() else {
+            return panel.isVisible ? panel.shut() : panel.open(.nest, beside: window.frame)
+        }
+        window.bird.carried = bird.alert?.file
+        if let file = alert.file {
+            guard let item = try? nest.hold(file: file, now: Date()) else { return panel.open(.nest, saying: "This file is gone", beside: window.frame) }
+            panel.open(.ask(item), beside: window.frame)
+        } else if let pid = alert.appPID, let app = NSRunningApplication(processIdentifier: pid)?.bundleURL {
+            // Works from the background, where `activate` may be ignored.
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+        }
+        tick()
+    }
+
+    private func catchDrop(_ dropped: NSPasteboard) -> Bool {
+        let now = Date()
+        do {
+            if let files = dropped.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty {
+                received(try files.map { try nest.hold(file: $0, now: now) })
+            } else if let promises = dropped.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty {
+                try wait(for: promises)
+            } else if let picture = NSImage(pasteboard: dropped)?.tiffRepresentation, let png = NSBitmapImageRep(data: picture)?.representation(using: .png, properties: [:]) {
+                received([try nest.hold(image: png, now: now)])
+            } else if let text = dropped.string(forType: .string) ?? NSURL(from: dropped)?.absoluteString, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                received([try nest.hold(text: text, now: now)])
+            } else {
+                return false
+            }
+            return true
+        } catch {
+            panel.open(.nest, saying: "She could not hold that", beside: window.frame)
+            return false
+        }
+    }
+
+    /// Photos and Mail hand over a promise first, and the file a moment later.
+    private func wait(for promises: [NSFilePromiseReceiver]) throws {
+        let inbox = try nest.inbox()
+        for promise in promises {
+            promise.receivePromisedFiles(atDestination: inbox, options: [:], operationQueue: .main) { file, error in
+                MainActor.assumeIsolated {
+                    guard error == nil, let item = try? self.nest.hold(file: file, now: Date()) else { return }
+                    self.received([item])
+                }
+            }
+        }
+    }
+
+    private func received(_ items: [HeldItem]) {
+        // Asking about one thing is helpful. Asking about ten is not.
+        if items.count == 1 { panel.open(.ask(items[0]), beside: window.frame) } else { panel.open(.nest, saying: "Holding \(items.count) things", beside: window.frame) }
+    }
+
+    // MARK: Claude and Codex
+
+    private func setUpAlerts() {
+        panel.shut()
+        let agents = Agent.present
+        let ask = NSAlert()
+        ask.messageText = agents.isEmpty ? "Claude Code and Codex were not found" : "Let \(agents.map(\.name).formatted()) call \(sheet.name)?"
+        ask.informativeText = agents.isEmpty
+            ? "Perch looks for the folders .claude and .codex in your home folder."
+            : """
+            Perch adds this command to the "Stop" and "PermissionRequest" hooks:
+
+            \(Agent.helper)
+
+            in \(agents.map { $0.file.path.replacingOccurrences(of: URL.homeDirectory.path, with: "~") }.formatted()). Your other settings stay as they are, and a dated copy is saved next to each file first.\(agents.contains { $0.name == "Codex" } ? "\n\nCodex then asks you to approve the hook once. Type /hooks in Codex." : "")
+            """
+        ask.addButton(withTitle: agents.isEmpty ? "OK" : "Add")
+        if !agents.isEmpty { ask.addButton(withTitle: "Cancel") }
+        NSApp.activate()
+        guard ask.runModal() == .alertFirstButtonReturn else { return }
+        change(agents) { try $0.install() }
+    }
+}
+
+/// Changes agent settings, and says so plainly when a file could not be understood.
+@MainActor func change(_ agents: [Agent], _ edit: (Agent) throws -> Void) {
+    for agent in agents {
+        do {
+            try edit(agent)
+        } catch {
+            let failed = NSAlert()
+            failed.messageText = "\(agent.name)'s settings were not changed"
+            failed.informativeText = error is HookError ? "Perch could not read \(agent.file.path). Check that it is valid JSON." : error.localizedDescription
+            NSApp.activate()
+            failed.runModal()
+        }
+    }
+}
