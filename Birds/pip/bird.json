@@ -1,0 +1,14 @@
+{
+  "name": "Pip",
+  "author": "Saif Ahmed",
+  "poses": {
+    "sit": [0],
+    "blink": [1],
+    "walk": [2, 0],
+    "nap": [3, 4],
+    "fly": [5, 6],
+    "hop": [7, 0],
+    "note": [8],
+    "beg": [9]
+  }
+}

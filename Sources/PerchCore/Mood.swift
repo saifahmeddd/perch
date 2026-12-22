@@ -21,6 +21,35 @@ public struct Surroundings: Sendable {
     }
 }
 
+private let napAfter: TimeInterval = 5 * 60
+private let wanderFor: TimeInterval = 4
+private let sitFor: TimeInterval = 14
+private let hopFor: TimeInterval = 20
+
+/// What the bird does next. The window that draws it moves it from `.fly` to `.hop` or `.beg` on arrival.
 public func nextMood(_ current: Mood, since: Date, alert: Alert?, _ around: Surroundings, calendar: Calendar) -> Mood {
-    current
+    if around.fullScreen { return .hidden }
+    if around.panelOpen { return .sit }
+    if around.dragging { return current == .beg ? .beg : .fly }
+
+    let elapsed = around.now.timeIntervalSince(since)
+    if let alert, alert.appPID == nil || alert.appPID != around.frontPID {
+        switch current {
+        case .hidden, .holdNote: return .holdNote
+        case .hop where elapsed >= hopFor: return .holdNote
+        case _ where around.reduceMotion: return .holdNote
+        case .hop: return .hop
+        default: return .fly
+        }
+    }
+
+    let hour = calendar.component(.hour, from: around.now)
+    let isNight = hour >= 23 || hour < 6
+    if isNight || around.now.timeIntervalSince(around.lastInput) >= napAfter { return .nap }
+    if around.reduceMotion { return .sit }
+    switch current {
+    case .sit: return elapsed >= sitFor ? .wander : .sit
+    case .wander: return elapsed >= wanderFor ? .sit : .wander
+    default: return .sit
+    }
 }
