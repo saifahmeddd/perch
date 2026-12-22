@@ -50,8 +50,7 @@ import PerchCore
         do {
             try Settings.toggleLogin()
         } catch {
-            NSApp.activate()
-            NSAlert(error: error).runModal()
+            _ = inFront { NSAlert(error: error).runModal() }
         }
     }
 
@@ -62,8 +61,7 @@ import PerchCore
         tip.informativeText = "Add this line to the file .zshrc in your home folder, then open a new terminal window. Commands that take more than 30 seconds will send the bird.\n\n\(line)"
         tip.addButton(withTitle: "Copy Line")
         tip.addButton(withTitle: "Close")
-        NSApp.activate()
-        guard tip.runModal() == .alertFirstButtonReturn else { return }
+        guard inFront({ tip.runModal() }) == .alertFirstButtonReturn else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(line, forType: .string)
     }

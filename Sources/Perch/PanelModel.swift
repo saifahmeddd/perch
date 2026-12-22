@@ -106,8 +106,7 @@ import PerchCore
     private func ask(_ window: NSSavePanel) -> Bool {
         isChoosing = true
         defer { isChoosing = false }
-        NSApp.activate()
-        return window.runModal() == .OK
+        return inFront { window.runModal() } == .OK
     }
 
     private func copy(_ text: String, saying message: String) {

@@ -83,3 +83,12 @@ private let busy = Data("""
     #expect(try commands(after, "Stop") == ["'\(spaced)'"])
     #expect(HookInstaller.isInstalled(settings: after, helperPath: spaced))
 }
+
+@Test func movingTheAppLeavesNoDeadLineBehind() throws {
+    let old = "/Users/sam/My Apps/Perch.app/Contents/MacOS/perch-notify"
+    let before = try HookInstaller.merged(settings: busy, helperPath: old)
+    #expect(!HookInstaller.isInstalled(settings: before, helperPath: helper))
+    let after = try HookInstaller.merged(settings: before, helperPath: helper)
+    #expect(try commands(after, "Stop") == ["say done", helper] && commands(after, "PermissionRequest") == [helper])
+    #expect(try HookInstaller.removed(settings: before, helperPath: helper) == busy)
+}

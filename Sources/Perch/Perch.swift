@@ -63,6 +63,12 @@ import PerchCore
         }
     }
 
+    /// Opening Perch again is how you reach her while she is out of sight.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        panel.open(.nest, beside: window.frame)
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) { listener?.stop() }
 
     /// The birds that come with the app, then your own from ~/Library/Application Support/Perch/Birds.
@@ -222,8 +228,7 @@ import PerchCore
         if Agent.helper.contains("/AppTranslocation/") {
             ask.messageText = "Move Perch to your Applications folder first"
             ask.informativeText = "Then open it from there and try again."
-            NSApp.activate()
-            ask.runModal()
+            _ = inFront { ask.runModal() }
             return
         }
         ask.messageText = agents.isEmpty ? "Claude Code and Codex were not found" : "Let \(agents.map(\.name).formatted()) call \(sheet.name)?"
@@ -238,8 +243,7 @@ import PerchCore
             """
         ask.addButton(withTitle: agents.isEmpty ? "OK" : "Add")
         if !agents.isEmpty { ask.addButton(withTitle: "Cancel") }
-        NSApp.activate()
-        guard ask.runModal() == .alertFirstButtonReturn else { return }
+        guard inFront({ ask.runModal() }) == .alertFirstButtonReturn else { return }
         change(agents) { try $0.install() }
     }
 }
@@ -253,8 +257,19 @@ import PerchCore
             let failed = NSAlert()
             failed.messageText = "\(agent.name)'s settings were not changed"
             failed.informativeText = error is HookError ? "Perch could not read \(agent.file.path). Check that it is valid JSON." : error.localizedDescription
-            NSApp.activate()
-            failed.runModal()
+            _ = inFront { failed.runModal() }
         }
     }
+}
+
+/// Shows a window that needs an answer, then gives the keyboard back to the app you were in.
+@MainActor func inFront<Answer>(_ ask: () -> Answer) -> Answer {
+    let before = NSWorkspace.shared.frontmostApplication
+    NSApp.activate()
+    let answer = ask()
+    if let before, before != .current {
+        NSApp.yieldActivation(to: before)
+        before.activate(from: .current)
+    }
+    return answer
 }

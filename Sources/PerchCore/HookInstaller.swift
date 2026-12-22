@@ -10,13 +10,17 @@ public enum HookInstaller {
     public static func merged(settings: Data, helperPath: String) throws -> Data {
         let empty = settings.allSatisfy { [0x20, 0x09, 0x0A, 0x0D].contains($0) }
         var text = JSONText(empty ? Data("{}\n".utf8) : settings)
-        let command = String(decoding: try JSONEncoder.plain.encode(command(helperPath)), as: UTF8.self)
+        // Perch was moved since: the old line would call something that is no longer there.
+        if !isInstalled(settings: Data(text.bytes), helperPath: helperPath) {
+            text = JSONText(try removed(settings: Data(text.bytes), helperPath: helperPath))
+        }
+        let quoted = String(decoding: try JSONEncoder.plain.encode(command(helperPath)), as: UTF8.self)
         let group = """
         {
           "hooks": [
             {
               "type": "command",
-              "command": \(command)
+              "command": \(quoted)
             }
           ]
         }
@@ -34,7 +38,7 @@ public enum HookInstaller {
                 continue
             }
             guard list.elements != nil else { throw HookError.notUnderstood }
-            if find(event, in: text, root: root, helperPath: helperPath) == nil { text.append(group, to: list) }
+            if find(event, in: text, root: root, where: { $0 == command(helperPath) }) == nil { text.append(group, to: list) }
         }
         return Data(text.bytes)
     }
@@ -44,7 +48,7 @@ public enum HookInstaller {
         for event in events {
             while true {
                 let root = try text.parse()
-                guard let (group, entry) = find(event, in: text, root: root, helperPath: helperPath),
+                guard let (group, entry) = find(event, in: text, root: root, where: { $0 == command(helperPath) || isAnyPerch($0) }),
                       let hooks = root["hooks"], let list = hooks[event], let groups = list.elements,
                       let entries = groups[group]["hooks"], case .object(let named) = hooks.kind, case .object(let all) = root.kind
                 else { break }
@@ -66,17 +70,22 @@ public enum HookInstaller {
     public static func isInstalled(settings: Data, helperPath: String) -> Bool {
         var text = JSONText(settings)
         guard let root = try? text.parse() else { return false }
-        return events.allSatisfy { find($0, in: text, root: root, helperPath: helperPath) != nil }
+        return events.allSatisfy { find($0, in: text, root: root, where: { $0 == command(helperPath) }) != nil }
     }
 
     /// Where our own entry is: which group, and which hook in it.
-    private static func find(_ event: String, in text: JSONText, root: JSONText.Node, helperPath: String) -> (Int, Int)? {
+    private static func find(_ event: String, in text: JSONText, root: JSONText.Node, where isOurs: (String) -> Bool) -> (Int, Int)? {
         for (group, node) in (root["hooks"]?[event]?.elements ?? []).enumerated() {
-            for (entry, hook) in (node["hooks"]?.elements ?? []).enumerated() where text.string(hook["command"]) == command(helperPath) {
+            for (entry, hook) in (node["hooks"]?.elements ?? []).enumerated() where text.string(hook["command"]).map(isOurs) == true {
                 return (group, entry)
             }
         }
         return nil
+    }
+
+    /// Our helper, wherever Perch was when the line was added.
+    private static func isAnyPerch(_ command: String) -> Bool {
+        command.trimmingCharacters(in: ["'"]).hasSuffix("/Perch.app/Contents/MacOS/perch-notify")
     }
 
     private static func command(_ path: String) -> String {

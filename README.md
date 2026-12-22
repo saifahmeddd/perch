@@ -20,7 +20,7 @@ You start something slow, look at something else, and come back twenty minutes a
 | Text | Clean formatting, Save as a file |
 | Anything else | Rename or move, Zip it |
 
-Every job makes a new file next to the old one. Only "Rename or move" touches the original.
+Jobs never change your file, except "Rename or move". New files appear next to the old one, and copied text goes to the clipboard.
 
 ## Install
 
@@ -42,12 +42,17 @@ Right-click the bird. That menu is all there is.
 - **Alerts for Long Commands** gives you one line for `.zshrc`. Commands that take more than 30 seconds then send the bird. Editors, `ssh` and other programs you sit in front of do not count.
 - **Downloads** need no set-up. She only mentions the ones that took more than 30 seconds.
 
-## When she stays away
+## When she stays out of sight
 
 - During a full-screen video or presentation. She brings the news afterwards.
 - In other full-screen apps she is out of sight, and only flies in with news or for a file you drag.
 - When the app that finished is already in front of you. She cannot see which tab or project you are looking at in it.
+- Looking for her? Open Perch again and her panel appears.
 - With "Reduce motion" switched on she never flies or hops. She is simply there, holding a note.
+
+## Remove
+
+Switch off **Claude and Codex Alerts** first, so that they do not call a bird who has left. Then quit Perch, and move the app and `~/Library/Application Support/Perch` to the Trash. If you added the line to `.zshrc`, take it out.
 
 ## Your data
 

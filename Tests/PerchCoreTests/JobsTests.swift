@@ -66,6 +66,7 @@ private func type(_ file: URL) -> String? {
         ("a.HEIC", [.makeSmaller, .convert, .copyText, .renameOrMove]),
         ("a.pdf", [.makeSmaller, .convert, .copyText, .renameOrMove]),
         ("a.svg", [.renameOrMove, .zip]),
+        ("moving.gif", [.renameOrMove, .zip]),
         ("a.key", [.renameOrMove, .zip]),
         ("noextension", [.renameOrMove, .zip]),
     ]

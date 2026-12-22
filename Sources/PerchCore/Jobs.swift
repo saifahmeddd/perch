@@ -22,7 +22,8 @@ private enum Shape { case picture, pdf, other }
 private func shape(_ file: URL) -> Shape {
     guard let type = UTType(filenameExtension: file.pathExtension.lowercased()), !file.hasDirectoryPath else { return .other }
     if type.conforms(to: .pdf) { return .pdf }
-    return type.conforms(to: .image) && !type.conforms(to: .svg) ? .picture : .other
+    // A GIF would lose its animation, and an SVG its sharpness.
+    return type.conforms(to: .image) && ![.svg, .gif].contains(type) ? .picture : .other
 }
 
 /// Never more than four.
