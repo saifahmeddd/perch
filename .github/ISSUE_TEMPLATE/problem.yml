@@ -1,0 +1,26 @@
+name: Something went wrong
+description: Perch broke, annoyed you, or did something odd.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for trying an early version. One sentence is enough. This page is public, so leave out anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, and what did the bird do? A picture helps if you have one.
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your macOS version
+      description: Apple menu > About This Mac.
+      placeholder: "15.2"
+  - type: input
+    id: perch
+    attributes:
+      label: Your Perch version
+      description: Select Perch in your Applications folder and press Command-I.
+      placeholder: "0.1.0"

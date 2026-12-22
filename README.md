@@ -6,6 +6,9 @@ A tiny pixel bird that sits on your windows. She comes to get you when Claude, C
 
 You start something slow, look at something else, and come back twenty minutes after it needed you. A notification is easy to miss. A bird hopping on the window you are reading is not.
 
+> [!NOTE]
+> This is the first version of Perch, so you may run into problems. If something breaks or feels wrong, [please tell me](https://github.com/saifahmeddd/perch/issues/new?template=problem.yml). One sentence is enough.
+
 ## What she does
 
 - **Comes to get you.** Three hops, one chirp and a few words. Click her and the right app comes forward. Ignore her and she holds a note until you have time.
