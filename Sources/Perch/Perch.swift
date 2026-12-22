@@ -66,6 +66,9 @@ import PerchCore
     /// Opening Perch again is how you reach her while she is out of sight.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         panel.open(.nest, beside: window.frame)
+        // An open panel brings her back, and then it can go where she is.
+        tick()
+        panel.open(.nest, beside: window.frame)
         return false
     }
 

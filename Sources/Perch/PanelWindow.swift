@@ -38,6 +38,8 @@ final class PanelWindow: NSPanel {
     func open(_ page: PanelModel.Page, saying message: String? = nil, beside bird: CGRect) {
         self.bird = bird
         model.show(page, saying: message)
+        // The same page has the same size, but she may be somewhere else by now.
+        fit(frame.size)
         makeKeyAndOrderFront(nil)
         guard outside == nil else { return }
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
