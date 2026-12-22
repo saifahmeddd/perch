@@ -213,3 +213,28 @@ private struct Day {
     day.run(1)
     #expect(day.bird.mood == .hidden)
 }
+
+@Test func sheStaysWithHerOpenPanel() {
+    var day = Day()
+    day.finish(2)
+    day.run(0.4)
+    _ = day.bird.answer()
+    day.around.panelOpen = true
+    let there = day.bird.position
+    day.ledge.y = 200
+    day.run(2)
+    #expect(day.bird.position == there && day.bird.look(at: day.now).pose == .sit)
+    day.around.panelOpen = false
+    day.run(2)
+    #expect(day.bird.position.y == 200)
+}
+
+@Test func clickingHerInTheAirStopsHerThere() {
+    var day = Day()
+    day.ledge.y = 100
+    day.run(0.3)
+    let there = day.bird.position
+    day.around.panelOpen = true
+    day.run(2)
+    #expect(there.y > 100 && day.bird.position == there && day.bird.look(at: day.now).pose == .sit)
+}

@@ -110,6 +110,12 @@ public struct Bird {
         }
         if mood == .wander, flight == nil { walk(for: passed, on: ledge) }
 
+        // Her panel is next to her, so she stays put while it is open.
+        if around.panelOpen, isPlaced {
+            flight = nil
+            return false
+        }
+
         let goal = switch mood {
         case .fly where around.dragging: beside(cursor)
         case .beg: position
