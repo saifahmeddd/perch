@@ -14,7 +14,7 @@ You need any pixel editor, and no code.
 | `blink` | Now and then while sitting | 1 |
 | `walk` | Wandering | 2 or more |
 | `nap` | When you are away, or it is late | 2 or more |
-| `fly` | On her way to you | 2 or more |
+| `fly` | On her way to you, in your hand, and trying to get off the ground | 2 or more |
 | `hop` | "It is finished!" | 2: in the air, on the ground |
 | `note` | Waiting with news | 1 |
 | `beg` | You are dragging a file | 1 |
@@ -34,6 +34,6 @@ scripts/build-app.sh --quick && open dist/Perch.app
 - `Sources/Perch` draws it.
 - `Sources/perch-notify` is the small program that Claude, Codex and your shell call.
 
-Perch stays small on purpose: four switches, at most four buttons, no settings window, no internet, no other packages. The best changes make something she already does better.
+Perch stays small on purpose: five switches, at most four buttons, no settings window, no internet, no other packages. The best changes make something she already does better.
 
 Good first changes: a new bird, or keeping watch on another coding agent.

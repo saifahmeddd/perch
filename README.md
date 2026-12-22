@@ -11,14 +11,17 @@ You start something slow, look at something else, and come back twenty minutes a
 - **Comes to get you.** Three hops, one chirp and a few words. Click her and the right app comes forward. Ignore her and she holds a note until you have time.
 - **Holds things.** Drag a file and she flies to your cursor. Drop it on her, find where it goes, and drag it out again. She lets go after a day. Your files stay where they are.
 - **Does small jobs.** Drop one thing and she asks what to do with it.
-- **Otherwise wanders a little, and sleeps** when you are away or it is late.
+- **Lives a little.** She walks along your window, sleeps when you are away or it is late, and when a window fills the screen she drops to the bottom and tries to fly back up every ten seconds.
+- **Goes where you put her.** Pick her up with the mouse and set her down anywhere, on any screen. She stays there, and comes back to it after bringing you news. Put her back on the window in front and she walks around again.
 
 | You drop | She offers |
 |---|---|
-| A picture | Make smaller, Convert, Copy the text, Rename or move |
-| A PDF | Make smaller, Convert to images, Copy the text, Rename or move |
-| Text | Clean formatting, Save as a file |
-| Anything else | Rename or move, Zip it |
+| A picture | Shrink it, Make it a JPG or PNG, Copy the words, Rename or move |
+| A PDF | Shrink it, Make it pictures, Copy the words, Rename or move |
+| Text | Tidy it up, Save as a file |
+| Anything else | Rename or move, Zip it up |
+
+<img src="docs/window.png" width="640" alt="Three speech bubbles from the bird. Peep! I'm Pip. Ooh, a picture! What shall I do with it? Shrink it, make it a JPG, copy the words, rename or move. And: My nest is empty.">
 
 Jobs never change your file, except "Rename or move". New files appear next to the old one, and copied text goes to the clipboard.
 
@@ -34,9 +37,13 @@ Or download `Perch.zip` from the [releases](https://github.com/saifahmeddd/perch
 
 Or build it yourself: `scripts/build-app.sh --quick`, then open `dist/Perch.app`.
 
+## Send her home
+
+Press **Control-Option-Command-P** in any app and she is gone at once. Or click her and choose **Send me home**. Open Perch to call her back.
+
 ## Set up
 
-Right-click the bird. That menu is all there is.
+Right-click the bird for the rest. That menu is all there is.
 
 - **Claude and Codex Alerts** adds a line to the hooks in `~/.claude/settings.json` and `~/.codex/hooks.json`. Perch shows you the line first, saves a dated copy of each file, and leaves everything else in them alone. Switch it off and the line is gone. Codex asks you to approve it once: type `/hooks`.
 - **Alerts for Long Commands** gives you one line for `.zshrc`. Commands that take more than 30 seconds then send the bird. Editors, `ssh` and other programs you sit in front of do not count.
@@ -44,10 +51,10 @@ Right-click the bird. That menu is all there is.
 
 ## When she stays out of sight
 
-- During a full-screen video or presentation. She brings the news afterwards.
-- In other full-screen apps she is out of sight, and only flies in with news or for a file you drag.
+- When your screen is shared or recorded, and during calls. To have her in your own recordings, right-click her and switch off **Hide on Screen Shares and Calls**.
+- While you watch a video in the app in front, and during a full-screen video or presentation. She brings the news afterwards. Safari may not tell your Mac about a video that is not full screen, and then she stays.
 - When the app that finished is already in front of you. She cannot see which tab or project you are looking at in it.
-- Looking for her? Open Perch again and her panel appears.
+- Looking for her? Open Perch again and her window appears.
 - With "Reduce motion" switched on she never flies or hops. She is simply there, holding a note.
 
 ## Remove
@@ -62,7 +69,7 @@ It needs no special permissions. macOS lets it see where windows are, but not wh
 
 What she holds is listed in `~/Library/Application Support/Perch`, readable only by you.
 
-On an M1 she uses about 0.7% of one processor core while she is up, 0.2% asleep, and about 50 MB of memory.
+On an M1 she uses about 1% of one processor core at her liveliest, 0.1% asleep, and about 50 MB of memory.
 
 ## Make a bird
 
