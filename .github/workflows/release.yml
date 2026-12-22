@@ -1,0 +1,34 @@
+# Push a tag such as v0.1.0 to build and publish a release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - name: Build and sign
+        env:
+          PERCH_CERTIFICATE: ${{ secrets.PERCH_CERTIFICATE }}
+          PERCH_CERTIFICATE_PASSWORD: ${{ secrets.PERCH_CERTIFICATE_PASSWORD }}
+        run: |
+          export PERCH_VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$PERCH_CERTIFICATE" ]; then
+            echo "::error::Add the certificate first. See scripts/make-certificate.sh."
+            exit 1
+          fi
+          printf '%s' "$PERCH_CERTIFICATE" | base64 -D > "$RUNNER_TEMP/perch.p12"
+          printf '%s' "$PERCH_CERTIFICATE_PASSWORD" > "$RUNNER_TEMP/password.txt"
+          scripts/with-certificate.sh "$RUNNER_TEMP/perch.p12" "$RUNNER_TEMP/password.txt" scripts/build-app.sh
+      - name: Pack
+        run: |
+          cd dist
+          ditto -c -k --keepParent Perch.app Perch.zip
+          shasum -a 256 Perch.zip > Perch.zip.sha256
+      - run: gh release create "$GITHUB_REF_NAME" dist/Perch.zip dist/Perch.zip.sha256 --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

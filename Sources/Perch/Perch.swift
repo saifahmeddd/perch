@@ -218,6 +218,14 @@ import PerchCore
         panel.shut()
         let agents = Agent.present
         let ask = NSAlert()
+        // Opened straight from a download, an app runs from a hidden place that is gone the next day.
+        if Agent.helper.contains("/AppTranslocation/") {
+            ask.messageText = "Move Perch to your Applications folder first"
+            ask.informativeText = "Then open it from there and try again."
+            NSApp.activate()
+            ask.runModal()
+            return
+        }
         ask.messageText = agents.isEmpty ? "Claude Code and Codex were not found" : "Let \(agents.map(\.name).formatted()) call \(sheet.name)?"
         ask.informativeText = agents.isEmpty
             ? "Perch looks for the folders .claude and .codex in your home folder."

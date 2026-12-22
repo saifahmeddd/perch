@@ -22,6 +22,12 @@ final class Folder {
     var names: [String] { (try? FileManager.default.contentsOfDirectory(atPath: url.path).sorted()) ?? [] }
 }
 
+@Test func everyBirdInTheGalleryLoads() throws {
+    let folders = try FileManager.default.contentsOfDirectory(at: pip.deletingLastPathComponent(), includingPropertiesForKeys: nil).filter(\.hasDirectoryPath)
+    let names = try folders.map { try BirdSheet(folder: $0).name }
+    #expect(names.contains("Pip") && Set(names).count == names.count)
+}
+
 @Test func theIncludedBirdHasEveryPose() throws {
     let bird = try BirdSheet(folder: pip)
     #expect(bird.name == "Pip")

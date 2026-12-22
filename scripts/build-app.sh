@@ -39,7 +39,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign "${PERCH_SIGN:--}" "$app/Contents/MacOS/perch-notify"
-codesign --force --sign "${PERCH_SIGN:--}" "$app"
+set -- --force --sign "${PERCH_SIGN:--}" ${PERCH_KEYCHAIN:+--keychain "$PERCH_KEYCHAIN"}
+codesign "$@" "$app/Contents/MacOS/perch-notify"
+codesign "$@" "$app"
 codesign --verify --strict "$app"
 echo "Built $app $version"
