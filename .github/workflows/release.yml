@@ -29,6 +29,7 @@ jobs:
           cd dist
           ditto -c -k --norsrc --noextattr --keepParent Perch.app Perch.zip
           shasum -a 256 Perch.zip > Perch.zip.sha256
-      - run: gh release create "$GITHUB_REF_NAME" dist/Perch.zip dist/Perch.zip.sha256 --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" dist/Perch.zip dist/Perch.zip.sha256 --generate-notes --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: "This is an early version of Perch, so you may run into problems. If something breaks or feels wrong, [please tell me](https://github.com/saifahmeddd/perch/issues/new?template=problem.yml). One sentence is enough."

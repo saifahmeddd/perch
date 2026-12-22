@@ -1,5 +1,9 @@
 # Contributing
 
+## Tell me what went wrong
+
+Perch is new, and a problem you report is a real help. [Fill in the short form](https://github.com/saifahmeddd/perch/issues/new?template=problem.yml), or open an empty issue for an idea or a question.
+
 ## Make a bird
 
 You need any pixel editor, and no code.

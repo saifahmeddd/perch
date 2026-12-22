@@ -24,4 +24,5 @@ pkill -f "$to/Perch.app/Contents/MacOS/Perch\$" || true
 rm -rf "$to/Perch.app"
 ditto Perch.app "$to/Perch.app"
 echo "Installed $to/Perch.app"
+echo "This is an early version. If something goes wrong, please say so: https://github.com/saifahmeddd/perch/issues/new?template=problem.yml"
 [ -n "${PERCH_QUIET:-}" ] || open "$to/Perch.app"
