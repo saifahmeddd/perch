@@ -25,11 +25,14 @@ final class BirdView: NSView, NSDraggingSource {
     var clicked: () -> Void = {}
     var rightClicked: (NSEvent) -> Void = { _ in }
     var dropped: (NSPasteboard) -> Bool = { _ in false }
+    /// You take her along: the cursor's place on screen, then nil when you let go.
+    var carriedAlong: (NSPoint?) -> Void = { _ in }
     /// A finished download that can be dragged straight off the bird.
     var carried: URL?
 
     private let picture = CALayer()
     private var pressed: NSPoint?
+    private var isMoving = false
     private(set) var isGivingAway = false
 
     override init(frame: NSRect) {
@@ -67,12 +70,22 @@ final class BirdView: NSView, NSDraggingSource {
     override func accessibilityPerformPress() -> Bool { clicked(); return true }
 
     override func mouseUp(with event: NSEvent) {
+        if isMoving {
+            isMoving = false
+            return carriedAlong(nil)
+        }
         if pressed != nil { event.modifierFlags.contains(.control) ? rightClicked(event) : clicked() }
         pressed = nil
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let pressed, let file = carried, hypot(event.locationInWindow.x - pressed.x, event.locationInWindow.y - pressed.y) > 4 else { return }
+        if isMoving { return carriedAlong(NSEvent.mouseLocation) }
+        guard let pressed, hypot(event.locationInWindow.x - pressed.x, event.locationInWindow.y - pressed.y) > 4 else { return }
+        guard let file = carried else {
+            isMoving = true
+            self.pressed = nil
+            return carriedAlong(NSEvent.mouseLocation)
+        }
         self.pressed = nil
         let item = NSDraggingItem(pasteboardWriter: file as NSURL)
         item.setDraggingFrame(CGRect(x: 8, y: 6, width: 32, height: 32), contents: NSWorkspace.shared.icon(forFile: file.path))

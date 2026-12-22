@@ -4,7 +4,7 @@ import PerchCore
 
 @MainActor @Observable final class PanelModel {
     enum Page: Equatable {
-        case hello, nest, ask(HeldItem), rename(HeldItem), working(String)
+        case hello, nest, ask(HeldItem), rename(HeldItem), working(HeldItem)
     }
 
     private(set) var page = Page.nest
@@ -13,6 +13,7 @@ import PerchCore
     /// True while a Save or Choose window is open, so that clicking in it does not close the panel.
     private(set) var isChoosing = false
     var birdName = ""
+    var tail = Tail(side: .bottom, x: 126)
 
     @ObservationIgnored var shut: () -> Void = {}
     @ObservationIgnored var setUpAlerts: () -> Void = {}
@@ -48,33 +49,33 @@ import PerchCore
 
     func start(_ job: Job, on item: HeldItem) {
         if case .text(let text) = item.kind {
-            return job == .clean ? copy(cleaned(text), saying: "Clean text copied") : save(text)
+            return job == .clean ? copy(cleaned(text), saying: "All tidy! Paste it anywhere.") : save(text)
         }
-        guard let file = file(of: item) else { return show(.nest, saying: "This file is gone") }
+        guard let file = file(of: item) else { return show(.nest, saying: "Oh no, that file flew away.") }
         guard job != .renameOrMove else { return page = .rename(item) }
-        page = .working(title(of: job, for: file))
+        page = .working(item)
         Task {
             do {
                 switch try await run(job, on: file) {
                 case .file(let made):
                     try nest.hold(file: made, now: Date())
-                    done("Made \(made.lastPathComponent)", made)
-                case .text(let text): copy(text, saying: "Text copied")
-                case .nothingToDo(let reason): done(reason)
+                    done("Ta-da! \(made.lastPathComponent)", made)
+                case .text(let text): copy(text, saying: "Got the words! Paste them anywhere.")
+                case .nothingToDo(let reason): done("\(reason).")
                 }
             } catch {
-                done("That did not work. \(error.localizedDescription)")
+                done("Oops, that didn't work. \(error.localizedDescription)")
             }
         }
     }
 
     func rename(_ item: HeldItem, to name: String, in folder: URL) {
-        guard let file = file(of: item) else { return show(.nest, saying: "This file is gone") }
+        guard let file = file(of: item) else { return show(.nest, saying: "Oh no, that file flew away.") }
         do {
             let moved = try move(file, name: name, folder: folder)
             try nest.release(item.id)
             try nest.hold(file: moved, now: Date())
-            show(.nest, saying: moved == file ? nil : "Now \(moved.lastPathComponent)")
+            show(.nest, saying: moved == file ? nil : "Now it's called \(moved.lastPathComponent)")
         } catch {
             show(.nest, saying: error.localizedDescription)
         }
@@ -97,7 +98,7 @@ import PerchCore
         guard ask(saver), let file = saver.url else { return }
         do {
             try Data(text.utf8).write(to: file, options: .atomic)
-            show(.nest, saying: "Saved \(file.lastPathComponent)")
+            show(.nest, saying: "Tucked into \(file.lastPathComponent)")
         } catch {
             show(.nest, saying: error.localizedDescription)
         }

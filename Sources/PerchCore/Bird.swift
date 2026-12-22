@@ -40,7 +40,9 @@ public struct Bird {
     /// How far along the ledge she likes to be, from 0 to 1.
     private var spot: CGFloat = 0.75
     private var flight: Flight?
-    private var isPlaced = false
+    private var hasLanded = false
+    /// Where a flutter began and where it ends, along the ledge.
+    private var flutter: (from: CGFloat, to: CGFloat) = (0, 0)
 
     private static let walkSpeed: CGFloat = 14
     private static let hopLength = 0.4
@@ -62,7 +64,9 @@ public struct Bird {
             guard time < 1 else { return to }
             let eased = time * time * (3 - 2 * time)
             let arc = sin(.pi * time) * min(max(hypot(to.x - from.x, to.y - from.y) * 0.15, 24), 90)
-            return CGPoint(x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased + arc)
+            // A long way down is a drop, not a glide.
+            let fall = from.y - to.y > 150
+            return CGPoint(x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * (fall ? time * time : eased) + (fall ? arc / 4 : arc))
         }
     }
 
@@ -88,6 +92,39 @@ public struct Bird {
         return answered
     }
 
+    // MARK: In your hand
+
+    public private(set) var isHeld = false
+    /// Where you put her. She stays there, and comes back to it after bringing you news.
+    public private(set) var place: CGPoint?
+
+    public mutating func pickUp() {
+        isHeld = true
+        flight = nil
+    }
+
+    public mutating func carry(to point: CGPoint) {
+        if abs(point.x - position.x) > 1 { facingRight = point.x > position.x }
+        position = point
+    }
+
+    /// Put down on the window in front, she walks around again. Anywhere else, she stays.
+    public mutating func putDown(on ledge: Ledge, now: Date) {
+        isHeld = false
+        let isOnLedge = abs(position.y - ledge.y) < 40 && position.x > ledge.minX - 40 && position.x < ledge.maxX + 40
+        settle(at: isOnLedge ? nil : position, now: now)
+        if isOnLedge { spot = share(of: position.x, on: ledge) }
+    }
+
+    /// Also used to put her back where she was before Perch was closed.
+    public mutating func settle(at place: CGPoint?, now: Date) {
+        self.place = place
+        // News she already told you stays a note.
+        change(to: mood == .hop || mood == .holdNote ? .holdNote : .sit, at: now)
+    }
+
+    public mutating func letRoam() { place = nil }
+
     // MARK: Moving
 
     /// Moves her on to `around.now`. Returns true when she should chirp.
@@ -95,39 +132,48 @@ public struct Bird {
         let now = around.now
         let passed = min(now.timeIntervalSince(lastStep), 0.5)
         lastStep = now
+        if isHeld { return false }
+        var around = around
+        around.placed = place != nil
         waiting.removeAll { $0.appPID != nil && $0.appPID == around.frontPID }
 
         let next = nextMood(mood, since: since, alert: alert, around, calendar: calendar)
+        let before = mood
         if next != mood {
             change(to: next, at: now)
             if next == .fly, !around.dragging { spot = share(of: cursor.x - Self.size.width / 2, on: ledge) }
             if next == .wander { facingRight = spot > 0.8 ? false : spot < 0.2 ? true : Int(now.timeIntervalSinceReferenceDate) % 2 == 0 }
         }
+        if next == .flutter, next != before {
+            facingRight = place != nil ? facingRight : spot > 0.95 ? false : spot < 0.05 ? true : Int(now.timeIntervalSinceReferenceDate / 10) % 3 != 0
+            flutter = (position.x, position.x + (place != nil ? 0 : facingRight ? 40 : -40))
+        }
         if around.watching { owesChirp = false }
         if mood == .hidden {
-            isPlaced = false
+            hasLanded = false
             return false
         }
         if mood == .wander, flight == nil { walk(for: passed, on: ledge) }
+        if mood == .flutter, flight == nil, place == nil {
+            let share = min(now.timeIntervalSince(since) / flutterFor, 1)
+            move(to: flutter.from + (flutter.to - flutter.from) * share, on: ledge)
+        }
 
         // Her panel is next to her, so she stays put while it is open.
-        if around.panelOpen, isPlaced {
+        if around.panelOpen, hasLanded {
             flight = nil
             return false
         }
 
+        let onLedge = CGPoint(x: ledge.minX + spot * (ledge.maxX - ledge.minX), y: ledge.y)
         let goal = switch mood {
         case .fly where around.dragging: beside(cursor)
         case .beg: position
-        default: CGPoint(x: ledge.minX + spot * (ledge.maxX - ledge.minX), y: ledge.y)
+        case .fly, .hop: onLedge
+        default: place ?? onLedge
         }
-        if !isPlaced, mood == .fly {
-            // Comes in from outside the screen.
-            isPlaced = true
-            position = CGPoint(x: ledge.maxX + Self.size.width + 12, y: ledge.y + 260)
-        }
-        if !isPlaced || around.reduceMotion {
-            isPlaced = true
+        if !hasLanded || around.reduceMotion {
+            hasLanded = true
             flight = nil
             position = goal
         } else if mood == .fly || flight != nil || goal != position {
@@ -149,8 +195,12 @@ public struct Bird {
     private mutating func walk(for seconds: TimeInterval, on ledge: Ledge) {
         let x = position.x + (facingRight ? 1 : -1) * Self.walkSpeed * seconds
         if x <= ledge.minX || x >= ledge.maxX { facingRight.toggle() }
+        move(to: x, on: ledge)
+    }
+
+    private mutating func move(to x: CGFloat, on ledge: Ledge) {
         spot = share(of: x, on: ledge)
-        position = CGPoint(x: ledge.minX + spot * (ledge.maxX - ledge.minX), y: position.y)
+        position.x = ledge.minX + spot * (ledge.maxX - ledge.minX)
     }
 
     private mutating func fly(to goal: CGPoint, at now: Date) {
@@ -176,12 +226,17 @@ public struct Bird {
 
     public func look(at now: Date) -> Look {
         let time = now.timeIntervalSince(since)
-        if flight != nil { return Look(pose: .fly, tick: Int(now.timeIntervalSinceReferenceDate * 9)) }
+        if flight != nil || isHeld { return Look(pose: .fly, tick: Int(now.timeIntervalSinceReferenceDate * 9)) }
         switch mood {
         case .hop where time < Self.hopLength * Self.hops:
             let lift = abs(sin(.pi * time / Self.hopLength)) * 14
             return Look(pose: .hop, tick: lift > 3 ? 0 : 1, lift: lift)
         case .hop: return Look(pose: .hop, tick: 1)
+        case .flutter:
+            let share = min(time / flutterFor, 1)
+            // Up in little strokes, almost there, and down again.
+            let lift = sin(.pi * pow(share, 0.8)) * (72 + 7 * sin(time * 2 * .pi * 3))
+            return Look(pose: .flutter, tick: Int(time * 12), lift: max(lift, 0))
         case .wander: return Look(pose: .wander, tick: Int(time / 0.14))
         case .nap: return Look(pose: .nap, tick: Int(time / 1.5))
         case .sit: return Look(pose: .sit, tick: 0, blink: now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 4.5) < 0.25)
@@ -191,9 +246,11 @@ public struct Bird {
 
     /// How long nothing will change. She is only drawn again after this.
     public var pause: TimeInterval {
+        if isHeld { return 0.11 }
         if flight != nil || mood == .fly { return 1 / 30 }
         switch mood {
         case .hop: return lastStep.timeIntervalSince(since) < Self.hopLength * Self.hops ? 1 / 30 : 0.25
+        case .flutter: return 1 / 15
         case .wander: return 0.14
         case .nap: return 0.5
         default: return 0.25

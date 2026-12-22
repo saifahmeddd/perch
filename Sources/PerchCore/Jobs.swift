@@ -36,14 +36,14 @@ public func jobs(for file: URL) -> [Job] {
 
 public func title(of job: Job, for file: URL?) -> String {
     switch job {
-    case .makeSmaller: "Make smaller"
-    case .convert where file.map(shape) == .pdf: "Convert to images"
-    case .convert: file.map(isJPEG) == true ? "Convert to PNG" : "Convert to JPG"
-    case .copyText: "Copy the text"
+    case .makeSmaller: "Shrink it"
+    case .convert where file.map(shape) == .pdf: "Make it pictures"
+    case .convert: file.map(isJPEG) == true ? "Make it a PNG" : "Make it a JPG"
+    case .copyText: "Copy the words"
     case .renameOrMove: "Rename or move"
-    case .clean: "Clean formatting"
+    case .clean: "Tidy it up"
     case .saveAsFile: "Save as a file"
-    case .zip: "Zip it"
+    case .zip: "Zip it up"
     }
 }
 
@@ -53,7 +53,7 @@ public func run(_ job: Job, on file: URL) async throws -> JobResult {
     case (.zip, _): return .file(try zip(file))
     case (_, .picture): return try picture(job, file)
     case (_, .pdf): return try pdf(job, file)
-    default: return .nothingToDo("Nothing to do")
+    default: return .nothingToDo("Nothing for me to do here")
     }
 }
 
@@ -61,7 +61,7 @@ public func run(_ job: Job, on file: URL) async throws -> JobResult {
 
 private let longestSide = 2560
 private let quality = 0.7
-private let unreadable = JobResult.nothingToDo("This file could not be read")
+private let unreadable = JobResult.nothingToDo("I can't read this one")
 
 private func isJPEG(_ file: URL) -> Bool { ["jpg", "jpeg"].contains(file.pathExtension.lowercased()) }
 
@@ -85,7 +85,7 @@ private func picture(_ job: Job, _ file: URL) throws -> JobResult {
     case .makeSmaller:
         let png = isSeeThrough(image)
         let small = try encoded(image, as: png ? .png : .jpeg)
-        guard small.count < fileSize(file) * 9 / 10 else { return .nothingToDo("Already small") }
+        guard small.count < fileSize(file) * 9 / 10 else { return .nothingToDo("It's tiny already") }
         return .file(try save(small, beside: file, mark: " (small", close: ")", as: png ? "png" : "jpg"))
     default:
         let png = isJPEG(file)
@@ -128,7 +128,7 @@ private func onWhite(_ image: CGImage) -> CGImage {
 
 private func pdf(_ job: Job, _ file: URL) throws -> JobResult {
     guard let document = PDFDocument(url: file) else { return unreadable }
-    guard !document.isLocked else { return .nothingToDo("This PDF is locked") }
+    guard !document.isLocked else { return .nothingToDo("This PDF is locked. I can't peek inside") }
     let pages = (0..<document.pageCount).compactMap(document.page(at:))
 
     switch job {
@@ -137,7 +137,7 @@ private func pdf(_ job: Job, _ file: URL) throws -> JobResult {
         let texts = try pages.map { page in try autoreleasepool { try drawn(page, dpi: 200).map(readText) ?? "" } }
         return found(texts.filter { !$0.isEmpty }.joined(separator: "\n\n"))
     case .makeSmaller:
-        guard let small = try shrunk(document), small.count < fileSize(file) * 9 / 10 else { return .nothingToDo("Already small") }
+        guard let small = try shrunk(document), small.count < fileSize(file) * 9 / 10 else { return .nothingToDo("It's tiny already") }
         return .file(try save(small, beside: file, mark: " (small", close: ")", as: "pdf"))
     default:
         return .file(try place(beside: file, mark: " (pages", close: ")", as: nil) { folder in
@@ -188,7 +188,7 @@ private func readText(in image: CGImage) throws -> String {
 }
 
 private func found(_ text: String) -> JobResult {
-    text.isEmpty ? .nothingToDo("No text in it") : .text(text)
+    text.isEmpty ? .nothingToDo("I see no words in it") : .text(text)
 }
 
 public func cleaned(_ text: String) -> String {

@@ -74,9 +74,9 @@ private func type(_ file: URL) -> String? {
         #expect(jobs(for: folder.write(name, "x")) == wanted)
     }
     #expect(jobs(for: folder.url) == [.renameOrMove, .zip])
-    #expect(title(of: .convert, for: URL(filePath: "/a.png")) == "Convert to JPG")
-    #expect(title(of: .convert, for: URL(filePath: "/a.jpeg")) == "Convert to PNG")
-    #expect(title(of: .convert, for: URL(filePath: "/a.pdf")) == "Convert to images")
+    #expect(title(of: .convert, for: URL(filePath: "/a.png")) == "Make it a JPG")
+    #expect(title(of: .convert, for: URL(filePath: "/a.jpeg")) == "Make it a PNG")
+    #expect(title(of: .convert, for: URL(filePath: "/a.pdf")) == "Make it pictures")
 }
 
 @Test func aBigPhotoGetsSmallerAndTheOriginalStays() async throws {
@@ -93,7 +93,7 @@ private func type(_ file: URL) -> String? {
 @Test func whatCannotShrinkIsLeftAlone() async throws {
     let folder = Folder()
     let photo = save(picture(400, noise: true), .jpeg, "tiny.jpg", in: folder, quality: 0.3)
-    #expect(try await run(.makeSmaller, on: photo) == .nothingToDo("Already small"))
+    #expect(try await run(.makeSmaller, on: photo) == .nothingToDo("It's tiny already"))
     #expect(folder.names == ["tiny.jpg"])
 }
 
@@ -124,7 +124,7 @@ private func type(_ file: URL) -> String? {
         guard case .text(let text) = try await run(.copyText, on: file) else { Issue.record("no text in \(file)"); continue }
         #expect(text.contains("Perch 42"))
     }
-    #expect(try await run(.copyText, on: save(picture(100), .png, "blank.png", in: folder)) == .nothingToDo("No text in it"))
+    #expect(try await run(.copyText, on: save(picture(100), .png, "blank.png", in: folder)) == .nothingToDo("I see no words in it"))
 }
 
 @Test func pdfsShrinkAndBecomePictures() async throws {
@@ -161,9 +161,9 @@ private func type(_ file: URL) -> String? {
     let folder = Folder()
     let locked = pdf("locked.pdf", in: folder, password: "secret")
     for job in [Job.makeSmaller, .convert, .copyText] {
-        #expect(try await run(job, on: locked) == .nothingToDo("This PDF is locked"))
-        #expect(try await run(job, on: folder.write("bad.png", "not a picture")) == .nothingToDo("This file could not be read"))
-        #expect(try await run(job, on: folder.write("bad.pdf", "not a pdf")) == .nothingToDo("This file could not be read"))
+        #expect(try await run(job, on: locked) == .nothingToDo("This PDF is locked. I can't peek inside"))
+        #expect(try await run(job, on: folder.write("bad.png", "not a picture")) == .nothingToDo("I can't read this one"))
+        #expect(try await run(job, on: folder.write("bad.pdf", "not a pdf")) == .nothingToDo("I can't read this one"))
     }
     #expect(folder.names == ["bad.pdf", "bad.png", "locked.pdf"])
 }

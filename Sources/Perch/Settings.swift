@@ -2,9 +2,9 @@ import AppKit
 import PerchCore
 import ServiceManagement
 
-/// Four switches. That is all of them.
+/// Five switches. That is all of them.
 @MainActor enum Settings {
-    static func start() { UserDefaults.standard.register(defaults: ["sound": true, "drags": true]) }
+    static func start() { UserDefaults.standard.register(defaults: ["sound": true, "drags": true, "hidesOnShares": true]) }
 
     static var sound: Bool {
         get { UserDefaults.standard.bool(forKey: "sound") }
@@ -16,10 +16,22 @@ import ServiceManagement
         set { UserDefaults.standard.set(newValue, forKey: "drags") }
     }
 
+    /// Off when you want her in your own recordings.
+    static var hidesOnShares: Bool {
+        get { UserDefaults.standard.bool(forKey: "hidesOnShares") }
+        set { UserDefaults.standard.set(newValue, forKey: "hidesOnShares") }
+    }
+
     static var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
 
     static func toggleLogin() throws {
         if opensAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
+    }
+
+    /// Where you put her, if you did.
+    static var place: CGPoint? {
+        get { UserDefaults.standard.string(forKey: "place").map(NSPointFromString) }
+        set { UserDefaults.standard.set(newValue.map(NSStringFromPoint), forKey: "place") }
     }
 
     static var bird: String {

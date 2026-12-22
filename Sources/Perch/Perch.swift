@@ -7,13 +7,17 @@ import PerchCore
     private let bubble = Bubble()
     private let nest = Nest(folder: perchFolder)
     private lazy var panel = PanelWindow(nest: nest)
-    private lazy var menu = BirdMenu(birds: birds, choose: { [weak self] in self?.wear($0) }, alerts: { [weak self] in self?.setUpAlerts() })
+    private lazy var menu = BirdMenu(birds: birds, choose: { [weak self] in self?.wear($0) }, alerts: { [weak self] in self?.setUpAlerts() }, roam: { [weak self] in self?.letRoam() })
 
     private var birds: [BirdSheet] = []
     private var sheet: BirdSheet!
     private var bird = Bird(now: Date())
     private var drags = DragWatcher()
-    private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), fullScreen: false, watching: false)
+    private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), grounded: false, fullScreen: false)
+    private var isShowtimeNow = false
+    private var around: Surroundings?
+    /// macOS says when this changes, which is much cheaper than asking.
+    private var front = NSWorkspace.shared.frontmostApplication?.processIdentifier
     private var viewedAt = Date.distantPast
     private var viewedPID: Int32?
     private var wasDown = false
@@ -35,8 +39,9 @@ import PerchCore
         window.bird.clicked = { [weak self] in self?.click() }
         window.bird.rightClicked = { [weak self] event in
             guard let self else { return }
-            NSMenu.popUpContextMenu(menu.make(), with: event, for: window.bird)
+            NSMenu.popUpContextMenu(menu.make(isPlaced: bird.place != nil), with: event, for: window.bird)
         }
+        window.bird.carriedAlong = { [weak self] in self?.carry(to: $0) }
         window.bird.dropped = { [weak self] in self?.catchDrop($0) ?? false }
         panel.setUpAlerts = { [weak self] in self?.setUpAlerts() }
         panel.finishedWhileClosed = { [weak self] in self?.bird.raise(Alert(title: $0, file: $1, raisedAt: Date())) }
@@ -55,6 +60,11 @@ import PerchCore
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(tick), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        center.addObserver(self, selector: #selector(frontChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        KillSwitch.start()
+        bird.settle(at: Settings.place, now: Date())
+        screensChanged()
         tick()
         window.orderFrontRegardless()
         if !Settings.hasMet {
@@ -94,36 +104,53 @@ import PerchCore
     @objc private func sleep() { timer?.invalidate() }
 
     @objc private func tick() {
+        around = nil
+        frame()
+    }
+
+    /// One picture of her. Four times a second she also looks around, which costs more than moving does.
+    private func frame() {
         let now = Date()
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let around = around.flatMap { now.timeIntervalSince($0.now) < 0.25 ? $0 : nil } ?? lookAround(now)
+        self.around = around
+        var here = around
+        here.now = now
+        here.panelOpen = panel.isVisible
+        if bird.step(here, ledge: view.ledge, cursor: NSEvent.mouseLocation), Settings.sound { Chirp.play() }
+        draw(now, dragging: around.dragging)
+
+        timer?.invalidate()
+        let next = Timer(timeInterval: bird.pause, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.frame() } }
+        next.tolerance = bird.pause / 5
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
+    }
+
+    @objc private func frontChanged(_ change: Notification) {
+        front = (change.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+    }
+
+    private func lookAround(_ now: Date) -> Surroundings {
         let sinceInput = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         look(at: front, now: now, isQuiet: sinceInput > 2)
 
         var around = Surroundings(now: now, lastInput: now - sinceInput, frontPID: front)
-        around.fullScreen = view.fullScreen
-        around.watching = view.watching
-        around.panelOpen = panel.isVisible
+        around.grounded = view.grounded
+        around.watching = isShowtimeNow
         around.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         around.dragging = isFileDragged(now)
-
-        if bird.step(around, ledge: view.ledge, cursor: NSEvent.mouseLocation), Settings.sound { Chirp.play() }
-        draw(now, dragging: around.dragging)
-
-        timer?.invalidate()
-        let next = Timer(timeInterval: bird.pause, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-        next.tolerance = bird.pause / 5
-        RunLoop.main.add(next, forMode: .common)
-        timer = next
+        return around
     }
 
     /// Windows move while the mouse button is down, hardly ever otherwise, and never when nobody is there.
     private func look(at front: Int32?, now: Date, isQuiet: Bool) {
         // Her own Save and Choose windows are not something to stand on.
         guard front != ProcessInfo.processInfo.processIdentifier else { return }
-        let often = NSEvent.pressedMouseButtons != 0 || bird.pause < 0.1 ? 0.2 : isQuiet ? 2 : 0.9
+        let often = NSEvent.pressedMouseButtons != 0 || (bird.pause < 0.1 && bird.mood != .flutter) ? 0.2 : isQuiet || view.fullScreen ? 2 : 0.9
         guard front != viewedPID || now.timeIntervalSince(viewedAt) > often else { return }
         (viewedPID, viewedAt) = (front, now)
-        if let scenery = scenery(frontPID: front, bird: Bird.size) { view = scenery }
+        if let scenery = scenery(front: front, bird: Bird.size) { view = scenery }
+        isShowtimeNow = isShowtime(front: front, fullScreen: view.fullScreen)
     }
 
     private func isFileDragged(_ now: Date) -> Bool {
@@ -162,6 +189,33 @@ import PerchCore
 
     // MARK: What happens to her
 
+    /// You hold her by the middle.
+    private func carry(to cursor: NSPoint?) {
+        guard let cursor else {
+            bird.putDown(on: view.ledge, now: Date())
+            Settings.place = bird.place
+            return tick()
+        }
+        if !bird.isHeld {
+            panel.shut()
+            bird.pickUp()
+        }
+        bird.carry(to: CGPoint(x: cursor.x - Bird.size.width / 2, y: cursor.y - Bird.size.height / 2))
+        draw(Date(), dragging: false)
+    }
+
+    private func letRoam() {
+        bird.letRoam()
+        Settings.place = nil
+        tick()
+    }
+
+    /// The screen she was put on may have been unplugged.
+    @objc private func screensChanged() {
+        guard let place = bird.place, !NSScreen.screens.contains(where: { $0.frame.contains(CGPoint(x: place.x + Bird.size.width / 2, y: place.y + Bird.size.height / 2)) }) else { return }
+        bird.letRoam()
+    }
+
     private func hear(_ signal: Signal) {
         let app = signal.parents.first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }
         bird.raise(Alert(title: signal.title, appPID: app, raisedAt: Date()))
@@ -173,7 +227,7 @@ import PerchCore
             return panel.isVisible ? panel.shut() : panel.open(.nest, beside: window.frame)
         }
         if let file = alert.file {
-            guard let item = try? nest.hold(file: file, now: Date()) else { return panel.open(.nest, saying: "This file is gone", beside: window.frame) }
+            guard let item = try? nest.hold(file: file, now: Date()) else { return panel.open(.nest, saying: "Oh no, that file flew away.", beside: window.frame) }
             panel.open(.ask(item), beside: window.frame)
         } else if let pid = alert.appPID, let app = NSRunningApplication(processIdentifier: pid)?.bundleURL {
             // Works from the background, where `activate` may be ignored.
@@ -198,7 +252,7 @@ import PerchCore
             }
             return true
         } catch {
-            panel.open(.nest, saying: "She could not hold that", beside: window.frame)
+            panel.open(.nest, saying: "Oops, I couldn't hold that.", beside: window.frame)
             return false
         }
     }
@@ -218,7 +272,7 @@ import PerchCore
 
     private func received(_ items: [HeldItem]) {
         // Asking about one thing is helpful. Asking about ten is not.
-        if items.count == 1 { panel.open(.ask(items[0]), beside: window.frame) } else { panel.open(.nest, saying: "Holding \(items.count) things", beside: window.frame) }
+        if items.count == 1 { panel.open(.ask(items[0]), beside: window.frame) } else { panel.open(.nest, saying: items.count == 2 ? "Caught both!" : "Caught all \(items.count)!", beside: window.frame) }
     }
 
     // MARK: Claude and Codex

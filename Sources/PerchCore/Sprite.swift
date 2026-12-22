@@ -56,7 +56,7 @@ public struct BirdSheet {
         case .wander: "walk"
         case .sit, .hidden: blink ? "blink" : "sit"
         case .nap: "nap"
-        case .fly: "fly"
+        case .fly, .flutter: "fly"
         case .hop: "hop"
         case .holdNote: "note"
         case .beg: "beg"

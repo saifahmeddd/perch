@@ -22,7 +22,7 @@ final class PanelWindow: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        contentView = backed(NSHostingView(rootView: PanelView(model: model) { [weak self] in self?.fit($0) }), radius: 14)
+        contentView = NSHostingView(rootView: PanelView(model: model) { [weak self] in self?.fit($0) })
 
         model.shut = { [weak self] in self?.shut() }
         model.setUpAlerts = { [weak self] in self?.setUpAlerts() }
@@ -57,9 +57,11 @@ final class PanelWindow: NSPanel {
     private func fit(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         let screen = (NSScreen.screens.first { $0.frame.intersects(bird) } ?? NSScreen.screens[0]).visibleFrame
-        let above = bird.maxY + 8
-        let y = above + size.height <= screen.maxY ? above : max(bird.minY - 8 - size.height, screen.minY)
+        let above = bird.maxY + 2
+        let isAbove = above + size.height <= screen.maxY
+        let y = isAbove ? above : max(bird.minY - 2 - size.height, screen.minY)
         let x = min(max(bird.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
+        model.tail = Tail(side: isAbove ? .bottom : .top, x: min(max(bird.midX - x, Tail.margin), size.width - Tail.margin).rounded())
         setFrame(CGRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height), display: true)
         invalidateShadow()
     }

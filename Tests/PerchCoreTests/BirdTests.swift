@@ -198,20 +198,89 @@ private struct Day {
     #expect(day.bird.mood == .nap && day.bird.pause >= 0.25)
 }
 
-@Test func inFullScreenSheFliesInAndLeavesAgain() {
+@Test func inFullScreenSheDropsDownAndKeepsTrying() {
     var day = Day()
-    day.around.fullScreen = true
     day.ledge = Ledge(minX: 12, maxX: 1600, y: 0)
-    day.run(1)
-    #expect(day.bird.mood == .hidden)
-    day.finish(2)
-    day.run(0.1)
-    #expect(day.bird.look(at: day.now).pose == .fly && day.bird.position.x > 1500)
+    day.around.grounded = true
     day.run(3)
-    #expect(day.moods == [.fly, .hop] && day.chirps == 1 && day.bird.position.y == 0)
-    _ = day.bird.answer()
+    #expect(day.bird.mood == .sit && day.bird.position.y == 0)
+    day.moods = []
+    var tries = 0, highest: CGFloat = 0, wasUp = false
+    let end = day.now + 60
+    while day.now < end {
+        day.run(0)
+        let lift = day.bird.look(at: day.now).lift
+        highest = max(highest, lift)
+        if lift > 20, !wasUp { tries += 1; wasUp = true }
+        if lift < 1 { wasUp = false }
+        #expect(day.bird.position.y == 0 && lift >= 0 && (12...1600).contains(day.bird.position.x))
+    }
+    #expect(tries == 6 && (50...110).contains(highest) && Set(day.moods) == [.sit, .flutter])
+}
+
+@Test func sheStaysWhereYouPutHer() {
+    var day = Day()
+    day.bird.pickUp()
+    #expect(day.bird.isHeld)
+    day.bird.carry(to: CGPoint(x: -1200, y: 900))
+    day.ledge.y = 300
     day.run(1)
-    #expect(day.bird.mood == .hidden)
+    #expect(day.bird.position == CGPoint(x: -1200, y: 900) && day.bird.look(at: day.now).pose == .fly)
+    day.bird.putDown(on: day.ledge, now: day.now)
+    day.ledge.y = 500
+    day.run(60)
+    #expect(day.bird.position == CGPoint(x: -1200, y: 900) && day.bird.mood == .sit && !day.bird.isHeld)
+    // News still comes to the window you are using, and then she goes back.
+    day.finish(2)
+    day.run(3)
+    #expect(day.bird.mood == .hop && day.bird.position.y == 500 && day.chirps == 1)
+    _ = day.bird.answer()
+    day.run(3)
+    #expect(day.bird.position == CGPoint(x: -1200, y: 900))
+    day.bird.letRoam()
+    day.run(3)
+    #expect(day.bird.position.y == 500 && day.bird.place == nil)
+}
+
+@Test func putBackOnTheWindowSheRoamsAgain() {
+    var day = Day()
+    day.bird.pickUp()
+    day.bird.carry(to: CGPoint(x: 300, y: 725))
+    day.bird.putDown(on: day.ledge, now: day.now)
+    #expect(day.bird.place == nil)
+    day.run(2)
+    #expect(day.bird.position.y == 700 && abs(day.bird.position.x - 300) < 1)
+    day.ledge.y = 100
+    day.run(3)
+    #expect(day.bird.position.y == 100)
+}
+
+@Test func movedWithANoteSheKeepsItAndDoesNotStartAgain() {
+    var day = Day()
+    day.finish(2)
+    day.run(30)
+    #expect(day.bird.mood == .holdNote && day.chirps == 1)
+    day.bird.pickUp()
+    #expect(day.bird.pause <= 0.12)
+    day.bird.carry(to: CGPoint(x: -1200, y: 900))
+    day.bird.putDown(on: day.ledge, now: day.now)
+    day.moods = []
+    day.run(30)
+    #expect(Set(day.moods).isSubset(of: [.holdNote]) && day.chirps == 1 && day.bird.position == CGPoint(x: -1200, y: 900))
+    #expect(day.bird.answer() != nil)
+}
+
+@Test func inYourHandNothingElseHappens() {
+    var day = Day()
+    day.bird.pickUp()
+    day.finish(2)
+    day.around.dragging = true
+    day.run(2)
+    #expect(day.bird.isHeld && day.chirps == 0 && day.bird.look(at: day.now).pose == .fly)
+    day.around.dragging = false
+    day.bird.putDown(on: day.ledge, now: day.now)
+    day.run(3)
+    #expect(day.chirps == 1 && day.bird.mood == .hop)
 }
 
 @Test func sheStaysWithHerOpenPanel() {

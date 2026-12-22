@@ -82,13 +82,22 @@ private let done = Alert(title: "Claude finished", appPID: 7, raisedAt: at(12))
     #expect(after(.hidden) == .sit)
 }
 
-@Test func inFullScreenItOnlyComesWhenNeeded() {
-    for mood in [Mood.sit, .wander, .nap, .hidden, .holdNote] {
-        #expect(after(mood) { $0.fullScreen = true } == .hidden)
-    }
-    #expect(after(.hidden, alert: done) { $0.fullScreen = true } == .fly)
-    #expect(after(.hop, alert: done) { $0.fullScreen = true } == .hop)
-    #expect(after(.hidden) { $0.fullScreen = true; $0.dragging = true } == .fly)
+@Test func withoutRoomAboveSheTriesToFlyEveryTenSeconds() {
+    let low: (inout Surroundings) -> Void = { $0.grounded = true }
+    #expect(after(.sit, for: 7.9, change: low) == .sit)
+    #expect(after(.sit, for: 8, change: low) == .flutter)
+    #expect(after(.flutter, for: 1.9, change: low) == .flutter)
+    #expect(after(.flutter, for: 2, change: low) == .sit)
+    #expect(after(.sit, for: 8) { $0.grounded = true; $0.reduceMotion = true } == .sit)
+    #expect(after(.sit, for: 8, idle: 300, change: low) == .nap)
+    #expect(after(.flutter, for: 1, alert: done, change: low) == .fly)
+    #expect(after(.flutter, for: 1) == .sit)
+}
+
+@Test func whereYouPutHerSheDoesNotWalkOff() {
+    #expect(after(.sit, for: 60) { $0.placed = true } == .sit)
+    #expect(after(.sit, idle: 300) { $0.placed = true } == .nap)
+    #expect(after(.sit, alert: done) { $0.placed = true } == .fly)
 }
 
 @Test func anOpenPanelKeepsItStill() {
