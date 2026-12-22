@@ -4,7 +4,8 @@ import PerchCore
 
 /// Whether someone else may be looking at this screen, or you are watching something on it.
 @MainActor func isShowtime(front: Int32?, fullScreen: Bool) -> Bool {
-    if Settings.hidesOnShares, isWatched() { return true }
+    guard Settings.hides else { return false }
+    if isWatched() { return true }
     var found: Unmanaged<CFDictionary>?
     guard IOPMCopyAssertionsByProcess(&found) == kIOReturnSuccess, let all = found?.takeRetainedValue() as? [Int: [[String: Any]]] else { return false }
     let reasons = all.flatMap { pid, held in
@@ -15,7 +16,7 @@ import PerchCore
                           onBehalfOf: (reason["AssertionOnBehalfOfPID"] as? Int).map(Int32.init))
         }
     }
-    return PerchCore.isShowtime(reasons, front: front, fullScreen: fullScreen, hidesOnCalls: Settings.hidesOnShares)
+    return PerchCore.isShowtime(reasons, front: front, fullScreen: fullScreen)
 }
 
 /// macOS knows when the screen is shared or recorded, but offers apps no official way to ask.

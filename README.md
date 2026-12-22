@@ -51,8 +51,10 @@ Right-click the bird for the rest. That menu is all there is.
 
 ## When she stays out of sight
 
-- When your screen is shared or recorded, and during calls. To have her in your own recordings, right-click her and switch off **Hide on Screen Shares and Calls**.
+- When your screen is shared or recorded, and during calls.
 - While you watch a video in the app in front, and during a full-screen video or presentation. She brings the news afterwards. Safari may not tell your Mac about a video that is not full screen, and then she stays.
+- She waits four seconds before she leaves or returns, so a quick screenshot does not chase her away.
+- Want her on screen whatever happens, or in your own recordings? Right-click her and switch off **Hide for Videos, Calls and Screen Shares**.
 - When the app that finished is already in front of you. She cannot see which tab or project you are looking at in it.
 - Looking for her? Open Perch again and her window appears.
 - With "Reduce motion" switched on she never flies or hops. She is simply there, holding a note.

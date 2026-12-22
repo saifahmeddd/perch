@@ -14,7 +14,7 @@ import PerchCore
     private var bird = Bird(now: Date())
     private var drags = DragWatcher()
     private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), grounded: false, fullScreen: false)
-    private var isShowtimeNow = false
+    private var showtime = Steady()
     private var around: Surroundings?
     /// macOS says when this changes, which is much cheaper than asking.
     private var front = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -136,7 +136,7 @@ import PerchCore
 
         var around = Surroundings(now: now, lastInput: now - sinceInput, frontPID: front)
         around.grounded = view.grounded
-        around.watching = isShowtimeNow
+        around.watching = Settings.hides && showtime.value
         around.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         around.dragging = isFileDragged(now)
         return around
@@ -146,11 +146,11 @@ import PerchCore
     private func look(at front: Int32?, now: Date, isQuiet: Bool) {
         // Her own Save and Choose windows are not something to stand on.
         guard front != ProcessInfo.processInfo.processIdentifier else { return }
-        let often = NSEvent.pressedMouseButtons != 0 || (bird.pause < 0.1 && bird.mood != .flutter) ? 0.2 : isQuiet || view.fullScreen ? 2 : 0.9
+        let often = NSEvent.pressedMouseButtons != 0 || (bird.pause < 0.1 && bird.mood != .flutter) ? 0.2 : showtime.isInDoubt ? 0.5 : isQuiet || view.fullScreen ? 2 : 0.9
         guard front != viewedPID || now.timeIntervalSince(viewedAt) > often else { return }
         (viewedPID, viewedAt) = (front, now)
         if let scenery = scenery(front: front, bird: Bird.size) { view = scenery }
-        isShowtimeNow = isShowtime(front: front, fullScreen: view.fullScreen)
+        _ = showtime.see(isShowtime(front: front, fullScreen: view.fullScreen), at: now)
     }
 
     private func isFileDragged(_ now: Date) -> Bool {

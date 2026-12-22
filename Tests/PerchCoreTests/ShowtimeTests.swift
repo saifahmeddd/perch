@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PerchCore
 
@@ -26,8 +27,31 @@ private let claude = Reason(pid: 20, app: "Claude", text: "Electron", keepsDispl
     #expect(!isShowtime([Reason(pid: 50, app: "caffeinate", text: "", keepsDisplayOn: true)], front: 20, fullScreen: true))
 }
 
-@Test func whoeverWantsHerOnCallsCanHaveHer() {
-    let zoom = Reason(pid: 40, app: "zoom.us", text: "", keepsDisplayOn: true)
-    #expect(!isShowtime([call, zoom], front: 40, fullScreen: false, hidesOnCalls: false))
-    #expect(isShowtime([video], front: 10, fullScreen: false, hidesOnCalls: false))
+/// Asks every half second and returns how often she would have disappeared.
+private func disappearances(in seconds: Double, while signal: (Double) -> Bool) -> Int {
+    var showtime = Steady(), before = false, count = 0
+    for step in 0..<Int(seconds * 2) {
+        let time = Double(step) / 2, isShowtime = showtime.see(signal(time), at: Date(timeIntervalSince1970: time))
+        if isShowtime, !before { count += 1 }
+        before = isShowtime
+    }
+    return count
+}
+
+@Test func aQuickLookAtTheScreenDoesNotChaseHerAway() {
+    // The Claude app did this on 22 December 2026: a capture of less than a second, every five and a half seconds.
+    #expect(disappearances(in: 120) { $0.truncatingRemainder(dividingBy: 5.5) < 1 } == 0)
+    #expect(disappearances(in: 120) { $0.truncatingRemainder(dividingBy: 5.5) < 3 } == 0)
+}
+
+@Test func aRealShareSendsHerAwayOnce() {
+    #expect(disappearances(in: 120) { $0 > 10 } == 1)
+    // A video that stops for a moment to load does not bring her back in between.
+    #expect(disappearances(in: 120) { $0 > 10 && $0.truncatingRemainder(dividingBy: 20) > 2 } == 1)
+}
+
+@Test func sheComesBackAfterwards() {
+    var showtime = Steady()
+    func see(_ signal: Bool, _ time: Double) -> Bool { showtime.see(signal, at: Date(timeIntervalSince1970: time)) }
+    #expect(!see(true, 0) && !see(true, 3.5) && see(true, 4) && see(false, 5) && see(false, 8.5) && !see(false, 9))
 }

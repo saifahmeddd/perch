@@ -31,7 +31,7 @@ import PerchCore
         }
         _ = add("Sound", #selector(sound), on: Settings.sound)
         _ = add("Come to My Drags", #selector(drags), on: Settings.comesToDrags)
-        _ = add("Hide on Screen Shares and Calls", #selector(shares), on: Settings.hidesOnShares)
+        _ = add("Hide for Videos, Calls and Screen Shares", #selector(hide), on: Settings.hides)
         _ = add("Claude and Codex Alerts", #selector(agents), on: isListening)
         _ = add("Open at Login", #selector(login), on: Settings.opensAtLogin)
         menu.addItem(.separator())
@@ -53,7 +53,7 @@ import PerchCore
 
     @objc private func follow() { roam() }
     @objc private func drags() { Settings.comesToDrags.toggle() }
-    @objc private func shares() { Settings.hidesOnShares.toggle() }
+    @objc private func hide() { Settings.hides.toggle() }
     @objc private func pick(_ item: NSMenuItem) { choose(birds[item.tag]) }
     @objc private func agents() { isListening ? change(Agent.present) { try $0.remove() } : alerts() }
 

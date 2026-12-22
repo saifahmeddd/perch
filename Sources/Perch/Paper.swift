@@ -102,3 +102,9 @@ struct Maybe: ButtonStyle {
             .frame(height: 28).contentShape(.rect)
     }
 }
+
+extension View {
+    /// macOS can move the keyboard to the first button of a window by itself. Then a box appears around it,
+    /// and the space bar presses it, which must never happen to "Send me home". VoiceOver still reaches every button.
+    func mouseOnly() -> some View { focusable(false) }
+}

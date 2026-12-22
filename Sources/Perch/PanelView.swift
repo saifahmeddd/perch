@@ -48,9 +48,9 @@ private struct Hello: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         HStack {
-            Button("Maybe later") { model.shut() }.buttonStyle(Maybe())
+            Button("Maybe later") { model.shut() }.buttonStyle(Maybe()).mouseOnly()
             Spacer()
-            Button("Yes, fetch me") { model.setUpAlerts() }.buttonStyle(Yes()).keyboardShortcut(.defaultAction)
+            Button("Yes, fetch me") { model.setUpAlerts() }.buttonStyle(Yes()).mouseOnly().keyboardShortcut(.defaultAction)
         }
         GoHome()
     }
@@ -69,6 +69,7 @@ private struct GoHome: View {
             .contentShape(.rect)
         }
         .buttonStyle(Maybe())
+        .mouseOnly()
         .frame(height: 16)
         .help("Quits Perch. Open the app to call me back.")
         .accessibilityLabel("Send me home. Quits Perch.")
@@ -115,7 +116,7 @@ private struct Row: View {
             Spacer(minLength: 0)
             Button("Let go", systemImage: "xmark") { model.letGo(item) }
                 .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 10, weight: .bold)).foregroundStyle(Color.quiet)
-                .help("Let go")
+                .mouseOnly().help("Let go")
                 .opacity(isOver || isGone ? 1 : 0)
         }
         .padding(.horizontal, 6)
@@ -171,7 +172,7 @@ private struct AskPage: View {
                     }
                     .frame(maxWidth: .infinity).frame(height: 54)
                 }
-                .buttonStyle(Chore())
+                .buttonStyle(Chore()).mouseOnly()
             }
         }
     }
@@ -205,12 +206,12 @@ private struct RenamePage: View {
             Label { Text("It lives in \(folder.lastPathComponent)").lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "folder.fill").foregroundStyle(Color.leaf) }
                 .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
         }
-        .buttonStyle(Chore())
+        .buttonStyle(Chore()).mouseOnly()
         .help("Choose another folder")
         HStack {
-            Button("Never mind") { model.show(.ask(item)) }.buttonStyle(Maybe())
+            Button("Never mind") { model.show(.ask(item)) }.buttonStyle(Maybe()).mouseOnly()
             Spacer()
-            Button("Done", action: finish).buttonStyle(Yes()).keyboardShortcut(.defaultAction)
+            Button("Done", action: finish).buttonStyle(Yes()).mouseOnly().keyboardShortcut(.defaultAction)
         }
         .onAppear {
             guard let file = model.file(of: item) else { return }

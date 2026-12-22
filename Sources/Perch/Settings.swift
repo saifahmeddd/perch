@@ -4,7 +4,7 @@ import ServiceManagement
 
 /// Five switches. That is all of them.
 @MainActor enum Settings {
-    static func start() { UserDefaults.standard.register(defaults: ["sound": true, "drags": true, "hidesOnShares": true]) }
+    static func start() { UserDefaults.standard.register(defaults: ["sound": true, "drags": true, "hides": true]) }
 
     static var sound: Bool {
         get { UserDefaults.standard.bool(forKey: "sound") }
@@ -16,10 +16,10 @@ import ServiceManagement
         set { UserDefaults.standard.set(newValue, forKey: "drags") }
     }
 
-    /// Off when you want her in your own recordings.
-    static var hidesOnShares: Bool {
-        get { UserDefaults.standard.bool(forKey: "hidesOnShares") }
-        set { UserDefaults.standard.set(newValue, forKey: "hidesOnShares") }
+    /// Off when you want her on screen whatever happens, for example in your own recordings.
+    static var hides: Bool {
+        get { UserDefaults.standard.bool(forKey: "hides") }
+        set { UserDefaults.standard.set(newValue, forKey: "hides") }
     }
 
     static var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
