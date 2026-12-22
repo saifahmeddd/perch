@@ -9,7 +9,7 @@ jobs:
   release:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test
       - name: Build and sign
         env:
@@ -27,7 +27,7 @@ jobs:
       - name: Pack
         run: |
           cd dist
-          ditto -c -k --keepParent Perch.app Perch.zip
+          ditto -c -k --norsrc --noextattr --keepParent Perch.app Perch.zip
           shasum -a 256 Perch.zip > Perch.zip.sha256
       - run: gh release create "$GITHUB_REF_NAME" dist/Perch.zip dist/Perch.zip.sha256 --generate-notes
         env:
