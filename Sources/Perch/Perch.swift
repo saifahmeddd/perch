@@ -13,9 +13,11 @@ import PerchCore
     private var sheet: BirdSheet!
     private var bird = Bird(now: Date())
     private var drags = DragWatcher()
-    private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), fullScreen: false)
+    private var view = Scenery(ledge: Ledge(minX: 0, maxX: 0, y: 0), fullScreen: false, watching: false)
     private var viewedAt = Date.distantPast
     private var viewedPID: Int32?
+    private var wasDown = false
+    private var countedAt = Date.distantPast
 
     private var timer: Timer?
     private var listener: SignalListener?
@@ -85,18 +87,17 @@ import PerchCore
     @objc private func tick() {
         let now = Date()
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        look(at: front, now: now)
+        let sinceInput = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        look(at: front, now: now, isQuiet: sinceInput > 2)
 
-        var around = Surroundings(now: now, lastInput: now - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!), frontPID: front)
+        var around = Surroundings(now: now, lastInput: now - sinceInput, frontPID: front)
         around.fullScreen = view.fullScreen
-        around.watching = view.fullScreen && isDisplayKeptAwake()
+        around.watching = view.watching
         around.panelOpen = panel.isVisible
         around.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         around.dragging = isFileDragged(now)
 
-        let before = bird.alert
         if bird.step(around, ledge: view.ledge, cursor: NSEvent.mouseLocation), Settings.sound { Chirp.play() }
-        if bird.alert != before { window.bird.carried = bird.alert?.file }
         draw(now, dragging: around.dragging)
 
         timer?.invalidate()
@@ -106,18 +107,23 @@ import PerchCore
         timer = next
     }
 
-    private func look(at front: Int32?, now: Date) {
+    /// Windows move while the mouse button is down, hardly ever otherwise, and never when nobody is there.
+    private func look(at front: Int32?, now: Date, isQuiet: Bool) {
         // Her own Save and Choose windows are not something to stand on.
         guard front != ProcessInfo.processInfo.processIdentifier else { return }
-        guard front != viewedPID || now.timeIntervalSince(viewedAt) > (bird.pause < 0.1 ? 0.1 : 0.45) else { return }
+        let often = NSEvent.pressedMouseButtons != 0 || bird.pause < 0.1 ? 0.2 : isQuiet ? 2 : 0.9
+        guard front != viewedPID || now.timeIntervalSince(viewedAt) > often else { return }
         (viewedPID, viewedAt) = (front, now)
         if let scenery = scenery(frontPID: front, bird: Bird.size) { view = scenery }
     }
 
     private func isFileDragged(_ now: Date) -> Bool {
         guard Settings.comesToDrags, !window.bird.isGivingAway else { return false }
-        let clipboard = NSPasteboard(name: .drag)
         let isDown = NSEvent.pressedMouseButtons & 1 != 0
+        // Asking for the clipboard is the most expensive thing she does, so only when it can matter.
+        guard isDown || wasDown || now.timeIntervalSince(countedAt) > 2 else { return false }
+        (wasDown, countedAt) = (isDown, now)
+        let clipboard = NSPasteboard(name: .drag)
         return drags.look(buttonDown: isDown, clipboardCount: clipboard.changeCount,
                           holdsFile: isDown && clipboard.availableType(from: [.fileURL]) != nil, now: now)
     }
@@ -140,6 +146,7 @@ import PerchCore
         } else {
             bubble.hide()
         }
+        window.bird.carried = bird.alert?.file
         let tip = bird.alert?.title
         if window.bird.toolTip != tip { window.bird.toolTip = tip }
     }
@@ -156,7 +163,6 @@ import PerchCore
         guard let alert = bird.answer() else {
             return panel.isVisible ? panel.shut() : panel.open(.nest, beside: window.frame)
         }
-        window.bird.carried = bird.alert?.file
         if let file = alert.file {
             guard let item = try? nest.hold(file: file, now: Date()) else { return panel.open(.nest, saying: "This file is gone", beside: window.frame) }
             panel.open(.ask(item), beside: window.frame)

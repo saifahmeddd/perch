@@ -5,10 +5,12 @@ import PerchCore
 struct Scenery {
     var ledge: Ledge
     var fullScreen: Bool
+    /// A video or a presentation is running.
+    var watching: Bool
 }
 
-/// True while a video or a presentation keeps the display awake.
-func isDisplayKeptAwake() -> Bool {
+/// Videos and presentations keep the display awake.
+private func isDisplayKeptAwake() -> Bool {
     var status: Unmanaged<CFDictionary>?
     guard IOPMCopyAssertionsStatus(&status) == kIOReturnSuccess, let all = status?.takeRetainedValue() as? [String: Int] else { return false }
     return all[kIOPMAssertPreventUserIdleDisplaySleep] ?? 0 > 0
@@ -27,15 +29,15 @@ func isDisplayKeptAwake() -> Bool {
         // Window positions count down from the top of the main display; everything else counts up from its bottom.
         return CGRect(x: frame.minX, y: main.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
     }
-    guard let window = frames.first else { return Scenery(ledge: floor(of: main, bird), fullScreen: false) }
+    guard let window = frames.first else { return Scenery(ledge: floor(of: main, bird), fullScreen: false, watching: false) }
 
     let screen = NSScreen.screens.max { overlap($0.frame, window) < overlap($1.frame, window) } ?? main
     if window.width >= screen.frame.width, window.height >= screen.frame.height - screen.safeAreaInsets.top {
-        return Scenery(ledge: Ledge(minX: screen.frame.minX + 12, maxX: screen.frame.maxX - bird.width - 12, y: screen.frame.minY), fullScreen: true)
+        return Scenery(ledge: Ledge(minX: screen.frame.minX + 12, maxX: screen.frame.maxX - bird.width - 12, y: screen.frame.minY), fullScreen: true, watching: isDisplayKeptAwake())
     }
     let roof = Ledge(minX: max(window.minX, screen.frame.minX) + 12, maxX: min(window.maxX, screen.frame.maxX) - bird.width - 12, y: window.maxY)
     let fits = window.maxY + bird.height <= screen.visibleFrame.maxY && window.maxY > screen.visibleFrame.minY && roof.maxX - roof.minX > 60
-    return Scenery(ledge: fits ? roof : floor(of: screen, bird), fullScreen: false)
+    return Scenery(ledge: fits ? roof : floor(of: screen, bird), fullScreen: false, watching: false)
 }
 
 /// When a window fills the screen there is no room above it, so the bird stands on the Dock.
