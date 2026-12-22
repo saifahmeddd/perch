@@ -13,12 +13,16 @@ public struct Signal: Codable, Equatable, Sendable {
 }
 
 /// Turns what Claude Code or Codex sends to a hook into one short sentence.
-public func agentTitle(event: Data, agent: String) -> String? {
+public func agentTitle(event: Data) -> String? {
     struct Event: Decodable {
         let hook_event_name: String
         let cwd: String?
+        let transcript_path: String?
+        /// Only Codex sends this.
+        let turn_id: String?
     }
     guard let event = try? JSONDecoder().decode(Event.self, from: event) else { return nil }
+    let agent = event.turn_id != nil || event.transcript_path?.contains("/.codex") == true ? "Codex" : "Claude"
     let place = event.cwd.map { " in " + URL(filePath: $0).lastPathComponent } ?? ""
     return switch event.hook_event_name {
     case "Stop": "\(agent) finished\(place)"

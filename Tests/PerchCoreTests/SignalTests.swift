@@ -2,11 +2,13 @@ import Foundation
 import Testing
 @testable import PerchCore
 
-private func title(_ json: String, _ agent: String = "Claude") -> String? { agentTitle(event: Data(json.utf8), agent: agent) }
+private func title(_ json: String) -> String? { agentTitle(event: Data(json.utf8)) }
 
 @Test func agentsSayWhatTheyWant() {
     #expect(title(#"{"hook_event_name":"Stop","cwd":"/Users/sam/dev/shop"}"#) == "Claude finished in shop")
-    #expect(title(#"{"hook_event_name":"PermissionRequest","cwd":"/Users/sam/dev/shop","tool_name":"Bash"}"#, "Codex") == "Codex needs you in shop")
+    #expect(title(#"{"hook_event_name":"PermissionRequest","cwd":"/Users/sam/dev/shop","tool_name":"Bash"}"#) == "Claude needs you in shop")
+    #expect(title(#"{"hook_event_name":"Stop","cwd":"/dev/shop","turn_id":"7"}"#) == "Codex finished in shop")
+    #expect(title(#"{"hook_event_name":"Stop","cwd":"/dev/shop","transcript_path":"/Users/sam/.codex/sessions/x"}"#) == "Codex finished in shop")
     #expect(title(#"{"hook_event_name":"Stop"}"#) == "Claude finished")
     #expect(title(#"{"hook_event_name":"PreToolUse","cwd":"/x"}"#) == nil)
     #expect(title("nonsense") == nil)
@@ -56,4 +58,42 @@ private let noon = Date(timeIntervalSince1970: 1_798_000_000)
     #expect(tracker.see(folder.appending(path: "later.txt"), exists: true, now: noon + 204) == nil)
     #expect(tracker.see(folder.appending(path: ".DS_Store"), exists: true, now: noon + 200.5) == nil)
     #expect(tracker.see(folder.appending(path: "x/deep.txt"), exists: true, now: noon + 200.5) == nil)
+}
+
+@Test func onlyAFileDragCounts() {
+    var watcher = DragWatcher()
+    func look(_ down: Bool, _ count: Int, _ file: Bool, _ at: Double) -> Bool {
+        watcher.look(buttonDown: down, clipboardCount: count, holdsFile: file, now: noon + at)
+    }
+    // Moving a window or selecting text: the button is down, the drag clipboard stays the same.
+    #expect(!look(false, 5, true, 0) && !look(true, 5, true, 1) && !look(true, 5, true, 9) && !look(false, 5, true, 10))
+    // Dragging text: the clipboard changes, but holds no file.
+    #expect(!look(true, 6, false, 11) && !look(true, 6, false, 20) && !look(false, 6, false, 21))
+    // A file: noticed after 0.4 seconds, over when the button comes up.
+    #expect(!look(true, 6, false, 30) && !look(true, 7, true, 30.2) && !look(true, 7, true, 30.5))
+    #expect(look(true, 7, true, 30.7) && look(true, 7, true, 50) && !look(false, 7, true, 51))
+    // The same file again needs a new drag.
+    #expect(!look(true, 7, true, 52) && !look(true, 7, true, 60))
+}
+
+@Test func signalsArriveOverTheSocket() async throws {
+    let folder = Folder()
+    let path = folder.url.appending(path: "p.sock").path
+    let (signals, tell) = AsyncStream.makeStream(of: Signal.self)
+    let listener = try SignalListener(path: path) { tell.yield($0) }
+    let sent = Signal(title: "Claude finished in shop", parents: [3, 2, 1])
+    #expect(send(Data("rubbish\n".utf8), to: path))
+    #expect(send(try JSONEncoder().encode(sent), to: path))
+    var arrived = signals.makeAsyncIterator()
+    #expect(await arrived.next() == sent)
+    listener.stop()
+    #expect(!send(Data("x".utf8), to: path))
+    #expect(!send(Data("x".utf8), to: folder.url.appending(path: "nobody.sock").path))
+}
+
+@Test func aSocketLeftBehindIsReplaced() throws {
+    let folder = Folder()
+    folder.write("p.sock", "left behind")
+    let listener = try SignalListener(path: folder.url.appending(path: "p.sock").path) { _ in }
+    listener.stop()
 }
