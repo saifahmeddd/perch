@@ -9,7 +9,10 @@ public struct Surroundings: Sendable {
     public var now: Date
     public var lastInput: Date
     public var frontPID: Int32?
+    /// The app in front fills the whole screen.
     public var fullScreen = false
+    /// A video or a presentation is running.
+    public var watching = false
     public var panelOpen = false
     public var dragging = false
     public var reduceMotion = false
@@ -28,13 +31,14 @@ private let hopFor: TimeInterval = 20
 
 /// What the bird does next. The window that draws it moves it from `.fly` to `.hop` or `.beg` on arrival.
 public func nextMood(_ current: Mood, since: Date, alert: Alert?, _ around: Surroundings, calendar: Calendar) -> Mood {
-    if around.fullScreen { return .hidden }
+    if around.watching { return .hidden }
     if around.panelOpen { return .sit }
     if around.dragging { return current == .beg ? .beg : .fly }
 
     let elapsed = around.now.timeIntervalSince(since)
     if let alert, alert.appPID == nil || alert.appPID != around.frontPID {
         switch current {
+        case .hidden where around.fullScreen && !around.reduceMotion: return .fly
         case .hidden, .holdNote: return .holdNote
         case .hop where elapsed >= hopFor: return .holdNote
         case _ where around.reduceMotion: return .holdNote
@@ -43,6 +47,7 @@ public func nextMood(_ current: Mood, since: Date, alert: Alert?, _ around: Surr
         }
     }
 
+    if around.fullScreen { return .hidden }
     let hour = calendar.component(.hour, from: around.now)
     let isNight = hour >= 23 || hour < 6
     if isNight || around.now.timeIntervalSince(around.lastInput) >= napAfter { return .nap }

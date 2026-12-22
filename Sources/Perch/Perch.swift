@@ -89,6 +89,7 @@ import PerchCore
 
         var around = Surroundings(now: now, lastInput: now - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!), frontPID: front)
         around.fullScreen = view.fullScreen
+        around.watching = view.fullScreen && isDisplayKeptAwake()
         around.panelOpen = panel.isVisible
         around.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         around.dragging = isFileDragged(now)

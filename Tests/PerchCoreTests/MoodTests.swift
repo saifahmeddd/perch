@@ -74,12 +74,21 @@ private let done = Alert(title: "Claude finished", appPID: 7, raisedAt: at(12))
     #expect(after(.sit, alert: done, front: 8) == .fly)
 }
 
-@Test func fullScreenHidesItAndTheAlertWaits() {
+@Test func aVideoHidesItAndTheAlertWaits() {
     for mood in Mood.allCases {
-        #expect(after(mood, alert: done) { $0.fullScreen = true } == .hidden)
+        #expect(after(mood, alert: done) { $0.watching = true } == .hidden)
     }
     #expect(after(.hidden, alert: done) == .holdNote)
     #expect(after(.hidden) == .sit)
+}
+
+@Test func inFullScreenItOnlyComesWhenNeeded() {
+    for mood in [Mood.sit, .wander, .nap, .hidden, .holdNote] {
+        #expect(after(mood) { $0.fullScreen = true } == .hidden)
+    }
+    #expect(after(.hidden, alert: done) { $0.fullScreen = true } == .fly)
+    #expect(after(.hop, alert: done) { $0.fullScreen = true } == .hop)
+    #expect(after(.hidden) { $0.fullScreen = true; $0.dragging = true } == .fly)
 }
 
 @Test func anOpenPanelKeepsItStill() {

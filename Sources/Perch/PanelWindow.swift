@@ -21,7 +21,7 @@ final class PanelWindow: NSPanel {
         isOpaque = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         contentView = backed(NSHostingView(rootView: PanelView(model: model) { [weak self] in self?.fit($0) }), radius: 14)
 
         model.shut = { [weak self] in self?.shut() }

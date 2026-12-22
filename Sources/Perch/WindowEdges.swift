@@ -1,9 +1,17 @@
 import AppKit
+import IOKit.pwr_mgt
 import PerchCore
 
 struct Scenery {
     var ledge: Ledge
     var fullScreen: Bool
+}
+
+/// True while a video or a presentation keeps the display awake.
+func isDisplayKeptAwake() -> Bool {
+    var status: Unmanaged<CFDictionary>?
+    guard IOPMCopyAssertionsStatus(&status) == kIOReturnSuccess, let all = status?.takeRetainedValue() as? [String: Int] else { return false }
+    return all[kIOPMAssertPreventUserIdleDisplaySleep] ?? 0 > 0
 }
 
 /// Looks at where windows are. macOS allows this without any permission; what is inside them stays hidden.
@@ -22,10 +30,12 @@ struct Scenery {
     guard let window = frames.first else { return Scenery(ledge: floor(of: main, bird), fullScreen: false) }
 
     let screen = NSScreen.screens.max { overlap($0.frame, window) < overlap($1.frame, window) } ?? main
-    let covers = window.width >= screen.frame.width && window.height >= screen.frame.height - screen.safeAreaInsets.top
+    if window.width >= screen.frame.width, window.height >= screen.frame.height - screen.safeAreaInsets.top {
+        return Scenery(ledge: Ledge(minX: screen.frame.minX + 12, maxX: screen.frame.maxX - bird.width - 12, y: screen.frame.minY), fullScreen: true)
+    }
     let roof = Ledge(minX: max(window.minX, screen.frame.minX) + 12, maxX: min(window.maxX, screen.frame.maxX) - bird.width - 12, y: window.maxY)
     let fits = window.maxY + bird.height <= screen.visibleFrame.maxY && window.maxY > screen.visibleFrame.minY && roof.maxX - roof.minX > 60
-    return Scenery(ledge: fits ? roof : floor(of: screen, bird), fullScreen: covers)
+    return Scenery(ledge: fits ? roof : floor(of: screen, bird), fullScreen: false)
 }
 
 /// When a window fills the screen there is no room above it, so the bird stands on the Dock.

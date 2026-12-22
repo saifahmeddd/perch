@@ -104,12 +104,12 @@ private struct Day {
 
 @Test func presentationsAreNeverDisturbed() {
     var day = Day()
-    day.around.fullScreen = true
+    day.around.watching = true
     day.run(1)
     day.finish(2)
     day.run(60)
     #expect(day.bird.mood == .hidden && day.chirps == 0)
-    day.around.fullScreen = false
+    day.around.watching = false
     day.run(2)
     #expect(day.bird.mood == .holdNote && day.chirps == 0 && day.bird.position.y == 700)
 }
@@ -196,4 +196,20 @@ private struct Day {
     day.busy = false
     day.run(400)
     #expect(day.bird.mood == .nap && day.bird.pause >= 0.25)
+}
+
+@Test func inFullScreenSheFliesInAndLeavesAgain() {
+    var day = Day()
+    day.around.fullScreen = true
+    day.ledge = Ledge(minX: 12, maxX: 1600, y: 0)
+    day.run(1)
+    #expect(day.bird.mood == .hidden)
+    day.finish(2)
+    day.run(0.1)
+    #expect(day.bird.look(at: day.now).pose == .fly && day.bird.position.x > 1500)
+    day.run(3)
+    #expect(day.moods == [.fly, .hop] && day.chirps == 1 && day.bird.position.y == 0)
+    _ = day.bird.answer()
+    day.run(1)
+    #expect(day.bird.mood == .hidden)
 }

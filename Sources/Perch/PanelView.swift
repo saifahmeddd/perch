@@ -15,8 +15,8 @@ struct PanelView: View {
             case .working(let title): WorkingPage(title: title)
             }
         }
+        .frame(width: 228, alignment: .leading)
         .padding(12)
-        .frame(width: 252)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGSize.self, of: \.size, action: resized)
     }

@@ -59,6 +59,7 @@ public struct Bird {
 
         func place(at now: Date) -> CGPoint {
             let time = min(max(now.timeIntervalSince(start) / duration, 0), 1)
+            guard time < 1 else { return to }
             let eased = time * time * (3 - 2 * time)
             let arc = sin(.pi * time) * min(max(hypot(to.x - from.x, to.y - from.y) * 0.15, 24), 90)
             return CGPoint(x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased + arc)
@@ -75,7 +76,7 @@ public struct Bird {
     public mutating func raise(_ alert: Alert) {
         waiting.removeAll { $0.title == alert.title && $0.appPID == alert.appPID }
         waiting.append(alert)
-        owesChirp = mood != .hidden
+        owesChirp = true
         // Whatever she was doing, she sets off again.
         if mood == .hop || mood == .holdNote { change(to: .sit, at: alert.raisedAt) }
     }
@@ -102,8 +103,8 @@ public struct Bird {
             if next == .fly, !around.dragging { spot = share(of: cursor.x - Self.size.width / 2, on: ledge) }
             if next == .wander { facingRight = spot > 0.8 ? false : spot < 0.2 ? true : Int(now.timeIntervalSinceReferenceDate) % 2 == 0 }
         }
+        if around.watching { owesChirp = false }
         if mood == .hidden {
-            owesChirp = false
             isPlaced = false
             return false
         }
@@ -113,6 +114,11 @@ public struct Bird {
         case .fly where around.dragging: beside(cursor)
         case .beg: position
         default: CGPoint(x: ledge.minX + spot * (ledge.maxX - ledge.minX), y: ledge.y)
+        }
+        if !isPlaced, mood == .fly {
+            // Comes in from outside the screen.
+            isPlaced = true
+            position = CGPoint(x: ledge.maxX + Self.size.width + 12, y: ledge.y + 260)
         }
         if !isPlaced || around.reduceMotion {
             isPlaced = true
